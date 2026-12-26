@@ -60,3 +60,22 @@ fun buildDays(
         )
     }
 }
+
+fun filterVisibleDays(
+    days: List<DayUi>,
+    now: Long,
+    hideEmptyDays: Boolean,
+    onlyCurrentAndNextDay: Boolean,
+    tz: TimeZone = TimeZone.getDefault(),
+): List<DayUi> {
+    var result = days
+    if (onlyCurrentAndNextDay) {
+        val todayStart = WeekLogic.dayStart(now, tz)
+        val tomorrowStart = WeekLogic.addDays(todayStart, 1, tz)
+        result = result.filter { it.startMillis == todayStart || it.startMillis == tomorrowStart }
+    }
+    if (hideEmptyDays) {
+        result = result.filter { it.events.isNotEmpty() || it.isToday }
+    }
+    return result
+}

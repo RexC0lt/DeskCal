@@ -69,4 +69,50 @@ class DayGroupingTest {
         val days = buildDays(ws, listOf(other), millis(2024, 6, 10, 12, 0), tz)
         assertTrue(days.all { it.events.isEmpty() })
     }
+
+    @Test
+    fun onlyCurrentAndNextDayKeepsJustTodayAndTomorrow() {
+        val now = millis(2024, 6, 12, 12, 0) // Wednesday
+        val ws = WeekLogic.weekStart(now, tz)
+        val days = buildDays(ws, emptyList(), now, tz)
+        val visible = filterVisibleDays(days, now, hideEmptyDays = false, onlyCurrentAndNextDay = true, tz)
+        assertEquals(listOf(millis(2024, 6, 12), millis(2024, 6, 13)), visible.map { it.startMillis })
+        assertTrue(visible.first().isToday)
+        assertFalse(visible.last().isToday)
+    }
+
+    @Test
+    fun onlyCurrentAndNextDayDisabledKeepsWholeWeek() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val ws = WeekLogic.weekStart(now, tz)
+        val days = buildDays(ws, emptyList(), now, tz)
+        val visible = filterVisibleDays(days, now, hideEmptyDays = false, onlyCurrentAndNextDay = false, tz)
+        assertEquals(7, visible.size)
+    }
+
+    @Test
+    fun onlyCurrentAndNextDayAppliesWithinDisplayedWeekOnly() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val nextWeek = WeekLogic.addWeeks(WeekLogic.weekStart(now, tz), 1, tz)
+        val days = buildDays(nextWeek, emptyList(), now, tz)
+        val visible = filterVisibleDays(days, now, hideEmptyDays = false, onlyCurrentAndNextDay = true, tz)
+        assertTrue(visible.isEmpty())
+    }
+
+    @Test
+    fun onlyCurrentAndNextDayCombinesWithHideEmptyDays() {
+        val now = millis(2024, 6, 12, 12, 0) // Wednesday
+        val ws = WeekLogic.weekStart(now, tz)
+        val tomorrowEvent = occ("ev", millis(2024, 6, 13, 9, 0), millis(2024, 6, 13, 10, 0))
+        val days = buildDays(ws, listOf(tomorrowEvent), now, tz)
+        // today is kept even though empty; tomorrow has an event
+        var visible = filterVisibleDays(days, now, hideEmptyDays = true, onlyCurrentAndNextDay = true, tz)
+        assertEquals(2, visible.size)
+        // without the event on tomorrow, hideEmptyDays drops it
+        visible = filterVisibleDays(days, now, hideEmptyDays = true, onlyCurrentAndNextDay = false, tz)
+        assertEquals(2, visible.size) // today + tomorrow(event)
+        val daysWithoutTomorrowEvent = buildDays(ws, emptyList(), now, tz)
+        visible = filterVisibleDays(daysWithoutTomorrowEvent, now, hideEmptyDays = true, onlyCurrentAndNextDay = true, tz)
+        assertEquals(listOf(millis(2024, 6, 12)), visible.map { it.startMillis })
+    }
 }

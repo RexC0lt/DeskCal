@@ -48,6 +48,7 @@ class SettingsRepository(context: Context) {
         refreshIntervalMinutes = prefs.getInt(KEY_REFRESH_INTERVAL, Settings.DEFAULT_REFRESH_MINUTES),
         timeFormat24h = prefs.getBoolean(KEY_24H, true),
         hideEmptyDays = prefs.getBoolean(KEY_HIDE_EMPTY, false),
+        onlyCurrentAndNextDay = prefs.getBoolean(KEY_ONLY_CURRENT_NEXT, false),
         nightModeEnabled = prefs.getBoolean(KEY_NIGHT_MODE, false),
         nightModeStartHour = prefs.getInt(KEY_NIGHT_START, 22),
         nightModeEndHour = prefs.getInt(KEY_NIGHT_END, 7),
@@ -68,6 +69,7 @@ class SettingsRepository(context: Context) {
             putInt(KEY_REFRESH_INTERVAL, next.refreshIntervalMinutes)
             putBoolean(KEY_24H, next.timeFormat24h)
             putBoolean(KEY_HIDE_EMPTY, next.hideEmptyDays)
+            putBoolean(KEY_ONLY_CURRENT_NEXT, next.onlyCurrentAndNextDay)
             putBoolean(KEY_NIGHT_MODE, next.nightModeEnabled)
             putInt(KEY_NIGHT_START, next.nightModeStartHour)
             putInt(KEY_NIGHT_END, next.nightModeEndHour)
@@ -99,6 +101,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
         private const val KEY_24H = "time_format_24h"
         private const val KEY_HIDE_EMPTY = "hide_empty_days"
+        private const val KEY_ONLY_CURRENT_NEXT = "only_current_and_next_day"
         private const val KEY_NIGHT_MODE = "night_mode_enabled"
         private const val KEY_NIGHT_START = "night_mode_start_hour"
         private const val KEY_NIGHT_END = "night_mode_end_hour"

@@ -59,6 +59,7 @@ import com.deskcal.week.EventUi
 import com.deskcal.week.TimeFormat
 import com.deskcal.week.WeekLogic
 import com.deskcal.week.buildDays
+import com.deskcal.week.filterVisibleDays
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -150,11 +151,12 @@ private fun WeekPage(weekStart: Long, state: WeekUiState) {
     val days = remember(weekStart, state.occurrences, state.now) {
         buildDays(weekStart, state.occurrences, state.now)
     }
-    val visibleDays = if (state.settings.hideEmptyDays) {
-        days.filter { it.events.isNotEmpty() || it.isToday }
-    } else {
-        days
-    }
+    val visibleDays = filterVisibleDays(
+        days = days,
+        now = state.now,
+        hideEmptyDays = state.settings.hideEmptyDays,
+        onlyCurrentAndNextDay = state.settings.onlyCurrentAndNextDay,
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 300.dp),
         modifier = Modifier.fillMaxSize(),

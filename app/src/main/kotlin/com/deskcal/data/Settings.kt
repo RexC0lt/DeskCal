@@ -9,6 +9,7 @@ data class Settings(
     val refreshIntervalMinutes: Int = 15,
     val timeFormat24h: Boolean = true,
     val hideEmptyDays: Boolean = false,
+    val onlyCurrentAndNextDay: Boolean = false,
     val nightModeEnabled: Boolean = false,
     val nightModeStartHour: Int = 22,
     val nightModeEndHour: Int = 7,

@@ -11,7 +11,8 @@ sync app (DAVx5 etc.) is required — the CalDAV client is built in.
   auto-advances to the new week when the current week ends.
 - Each event shows start–end time (24-hour by default, 12-hour optional), title and location.
   All-day events are marked **All day**; today is highlighted; past events of today are dimmed.
-- Days without events can be hidden (settings).
+- Days without events can be hidden (settings), and the view can be limited to the current and
+  next day only (settings).
 - Large, high-contrast typography on a dark theme, readable from ~1 m; adapts to portrait and
   landscape (days reflow into columns in landscape).
 - **CalDAV sync built in** (OkHttp + ical4j): calendar discovery via `/.well-known/caldav` →
@@ -102,8 +103,8 @@ usage works on API 24–25.
 ## Settings overview
 
 Server URL / username / password / trust-self-signed toggle, calendar selection, refresh interval
-(5/15/30/60 min), 12/24-hour time, hide empty days, look-ahead weeks, night-mode hours, launch on
-boot, burn-in protection, and a **Test connection** button. All settings persist across reboots
+(5/15/30/60 min), 12/24-hour time, hide empty days, "only show current and next day", look-ahead
+weeks, night-mode hours, launch on boot, burn-in protection, and a **Test connection** button. All settings persist across reboots
 (plain `SharedPreferences` for UI settings, `EncryptedSharedPreferences` for credentials).
 
 ## Architecture

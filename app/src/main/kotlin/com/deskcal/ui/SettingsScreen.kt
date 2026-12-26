@@ -249,6 +249,13 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 )
             }
             item {
+                SwitchRow(
+                    title = "Only show current and next day",
+                    checked = settings.onlyCurrentAndNextDay,
+                    onCheckedChange = { save { copy(onlyCurrentAndNextDay = it) } },
+                )
+            }
+            item {
                 OutlinedTextField(
                     value = settings.lookAheadWeeks.toString(),
                     onValueChange = { v ->
@@ -270,7 +277,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                                 selected = settings.refreshIntervalMinutes == minutes,
                                 onClick = { save { copy(refreshIntervalMinutes = minutes) } },
                             )
-                            Text("Every ${"$"}minutes minutes")
+                            Text("Every $minutes minutes")
                         }
                     }
                 }
