@@ -64,8 +64,11 @@ object IcsDateTime {
         var num = 0L
         var inTime = false
         for (ch in v.substring(1)) {
+            if (ch.isDigit()) {
+                num = num * 10 + (ch - '0')
+                continue
+            }
             when {
-                ch.isDigit() -> num = num * 10 + (ch - '0')
                 ch == 'T' -> inTime = true
                 ch == 'W' && !inTime -> weeks = num
                 ch == 'D' && !inTime -> days = num
