@@ -196,6 +196,15 @@ also fetches data for the weeks you look at.
    "install unknown apps" for the browser or file manager, or use
    `adb install app-release.apk`).
 
+### Automated builds (GitHub Actions)
+
+`.github/workflows/build-apk.yml` runs on every push of a `v*` tag (and on manual dispatch
+from the **Actions** tab). It runs the unit tests, builds the debug APK
+(`app/build/outputs/apk/debug/app-debug.apk`), stores it as a downloadable workflow artifact,
+and on tag pushes creates/updates the GitHub release with the APK attached. To ship signed
+release APKs from CI instead, add the keystore as a base64 repository secret plus the
+`DESKCAL_KEYSTORE_*` passwords as secrets, and switch the workflow to `assembleRelease`.
+
 ## License
 
 MIT
