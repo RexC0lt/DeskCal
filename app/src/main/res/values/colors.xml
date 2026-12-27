@@ -1,3 +1,5 @@
 <resources>
     <color name="black">#FF000000</color>
+    <color name="canvas">#FFFFFDFA</color>
+    <color name="ink">#FF101010</color>
 </resources>

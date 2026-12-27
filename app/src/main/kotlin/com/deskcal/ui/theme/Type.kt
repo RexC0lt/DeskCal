@@ -2,17 +2,113 @@ package com.deskcal.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+private val DisplayFont = FontFamily.SansSerif
+private val BodyFont = FontFamily.SansSerif
+private val MonoFont = FontFamily.Monospace
+
 val DeskCalTypography = Typography(
-    displayLarge = TextStyle(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold),
-    headlineMedium = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
-    headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-    titleMedium = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp),
-    bodyMedium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp),
-    bodySmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+    displayLarge = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 72.sp,
+        lineHeight = 74.88.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-2.16).sp,
+    ),
+    displayMedium = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 51.84.sp,
+        lineHeight = 57.02.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-1.56).sp,
+    ),
+    displaySmall = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 44.sp,
+        lineHeight = 49.28.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-1.1).sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 41.53.sp,
+        lineHeight = 43.61.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.83).sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 34.sp,
+        lineHeight = 39.1.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.68).sp,
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 24.sp,
+        lineHeight = 28.8.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.48).sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 24.sp,
+        lineHeight = 28.8.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.48).sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = DisplayFont,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.2).sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = BodyFont,
+        fontSize = 17.sp,
+        lineHeight = 28.9.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = BodyFont,
+        fontSize = 17.sp,
+        lineHeight = 28.9.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = BodyFont,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = BodyFont,
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelLarge = TextStyle(
+        fontFamily = BodyFont,
+        fontSize = 14.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = MonoFont,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.72.sp,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = MonoFont,
+        fontSize = 11.sp,
+        lineHeight = 16.5.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.66.sp,
+    ),
 )

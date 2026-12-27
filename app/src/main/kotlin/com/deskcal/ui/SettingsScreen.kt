@@ -1,5 +1,6 @@
 package com.deskcal.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,22 +11,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -43,7 +48,13 @@ import com.deskcal.caldav.CalDavException
 import com.deskcal.data.Settings
 import com.deskcal.data.db.CalendarEntity
 import com.deskcal.di.AppContainer
+import com.deskcal.ui.theme.DeskCalBackground
 import com.deskcal.ui.theme.DeskCalError
+import com.deskcal.ui.theme.DeskCalHairlineStrong
+import com.deskcal.ui.theme.DeskCalInk
+import com.deskcal.ui.theme.DeskCalInkInverse
+import com.deskcal.ui.theme.DeskCalInkMuted
+import com.deskcal.ui.theme.DeskCalNavGlassDark
 import com.deskcal.ui.theme.DeskCalOk
 import com.deskcal.ui.theme.DeskCalWarn
 import kotlinx.coroutines.launch
@@ -68,14 +79,31 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
     fun save(block: Settings.() -> Settings) = container.settings.update(block)
 
     Scaffold(
+        containerColor = DeskCalBackground,
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                title = {
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onClose) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = DeskCalNavGlassDark,
+                    navigationIconContentColor = DeskCalInkInverse,
+                    titleContentColor = DeskCalInkInverse,
+                ),
             )
         },
     ) { padding ->
@@ -83,7 +111,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { SectionTitle("Server") }
@@ -94,6 +122,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                     label = { Text("Server URL") },
                     placeholder = { Text("https://calendar.example.lan") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -103,6 +132,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                     onValueChange = { username = it; save { copy(username = it.trim()) } },
                     label = { Text("Username") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -112,6 +142,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                     onValueChange = { password = it; save { copy(password = it) } },
                     label = { Text("Password") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -140,6 +171,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         enabled = !busy && serverUrl.isNotBlank() && username.isNotBlank(),
+                        shape = RoundedCornerShape(3.dp),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -158,8 +190,14 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                     ) {
                         Text(if (busy) "Testing…" else "Test connection")
                     }
-                    TextButton(
+                    OutlinedButton(
                         enabled = !busy && serverUrl.isNotBlank() && username.isNotBlank(),
+                        shape = RoundedCornerShape(3.dp),
+                        border = BorderStroke(1.dp, DeskCalHairlineStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = DeskCalBackground,
+                            contentColor = DeskCalInk,
+                        ),
                         onClick = {
                             scope.launch {
                                 busy = true
@@ -263,6 +301,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                     },
                     label = { Text("Look-ahead (weeks)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -300,6 +339,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                         },
                         label = { Text("From hour") },
                         singleLine = true,
+                        shape = RoundedCornerShape(0.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
@@ -310,6 +350,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                         },
                         label = { Text("To hour") },
                         singleLine = true,
+                        shape = RoundedCornerShape(0.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
@@ -336,9 +377,10 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
 @Composable
 private fun SectionTitle(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.primary,
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = DeskCalInkMuted,
+        modifier = Modifier.padding(top = 24.dp),
     )
 }
 

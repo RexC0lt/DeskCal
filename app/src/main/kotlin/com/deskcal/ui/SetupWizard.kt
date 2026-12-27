@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -25,12 +26,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.deskcal.caldav.CalDavException
 import com.deskcal.caldav.DiscoveredCalendar
 import com.deskcal.di.AppContainer
+import com.deskcal.ui.theme.DeskCalBackground
 import com.deskcal.ui.theme.DeskCalError
 import com.deskcal.ui.theme.DeskCalWarn
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
 
-    Scaffold { padding ->
+    Scaffold(containerColor = DeskCalBackground) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -60,7 +61,6 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
             Text(
                 text = "DeskCal setup",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
             )
             if (step == 1) {
                 Text("Step 1 of 2 — connect to your Radicale server")
@@ -70,6 +70,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                     label = { Text("Server URL") },
                     placeholder = { Text("https://calendar.example.lan") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -77,6 +78,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                     onValueChange = { username = it },
                     label = { Text("Username") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -84,6 +86,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                     onValueChange = { password = it },
                     label = { Text("Password") },
                     singleLine = true,
+                    shape = RoundedCornerShape(0.dp),
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -123,6 +126,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                         }
                     },
                     enabled = !busy && serverUrl.isNotBlank() && username.isNotBlank(),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (busy) "Connecting…" else "Connect")
@@ -172,6 +176,7 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                         onFinished()
                     },
                     enabled = selected.isNotEmpty(),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Finish")

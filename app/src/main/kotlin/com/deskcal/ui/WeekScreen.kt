@@ -1,6 +1,8 @@
 package com.deskcal.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -35,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,15 +49,26 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deskcal.data.SyncStatus
-import com.deskcal.ui.theme.DeskCalError
-import com.deskcal.ui.theme.DeskCalOk
-import com.deskcal.ui.theme.DeskCalWarn
+import com.deskcal.ui.theme.DeskCalBackground
+import com.deskcal.ui.theme.DeskCalErrorInverse
+import com.deskcal.ui.theme.DeskCalHairline
+import com.deskcal.ui.theme.DeskCalHairlineDarkControl
+import com.deskcal.ui.theme.DeskCalInk
+import com.deskcal.ui.theme.DeskCalInkBody
+import com.deskcal.ui.theme.DeskCalInkInverse
+import com.deskcal.ui.theme.DeskCalInkInverseMuted
+import com.deskcal.ui.theme.DeskCalInkMuted
+import com.deskcal.ui.theme.DeskCalNavGlassDark
+import com.deskcal.ui.theme.DeskCalPrimary
+import com.deskcal.ui.theme.DeskCalPrimaryLight
+import com.deskcal.ui.theme.DeskCalPrimaryWash
+import com.deskcal.ui.theme.DeskCalSurfaceDarkRaised
+import com.deskcal.ui.theme.DeskCalSurfaceVariant
 import com.deskcal.week.DayUi
 import com.deskcal.week.EventUi
 import com.deskcal.week.TimeFormat
@@ -92,17 +107,38 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = DeskCalBackground,
         topBar = {
             TopAppBar(
-                title = { Text(TimeFormat.weekLabel(state.displayedWeekStart)) },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .border(1.dp, DeskCalHairlineDarkControl, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp)),
+                title = {
+                    Text(
+                        text = TimeFormat.weekLabel(state.displayedWeekStart),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
                 actions = {
-                    IconButton(onClick = { viewModel.refresh() }) {
+                    IconButton(
+                        onClick = { viewModel.refresh() },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
                     }
-                    IconButton(onClick = onOpenSettings) {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = DeskCalNavGlassDark,
+                    titleContentColor = DeskCalInkInverse,
+                    actionIconContentColor = DeskCalInkInverse,
+                ),
             )
         },
     ) { padding ->
@@ -119,7 +155,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
                 if (state.loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = DeskCalPrimary)
                     }
                 } else {
                     HorizontalPager(state = pagerState) { page ->
@@ -134,6 +170,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     refreshing = state.syncStatus is SyncStatus.Syncing,
                     state = pullRefreshState,
                     modifier = Modifier.align(Alignment.TopCenter),
+                    contentColor = DeskCalPrimary,
                 )
             }
             StatusLine(
@@ -160,9 +197,9 @@ private fun WeekPage(weekStart: Long, state: WeekUiState) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 300.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         items(visibleDays, key = { it.startMillis }) { day ->
             DaySection(day = day, hour24 = state.settings.timeFormat24h)
@@ -175,30 +212,24 @@ private fun DaySection(day: DayUi, hour24: Boolean) {
     val today = day.isToday
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(3.dp),
+        border = BorderStroke(1.dp, if (today) DeskCalPrimary else DeskCalHairline),
         colors = CardDefaults.cardColors(
-            containerColor = if (today) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
+            containerColor = if (today) DeskCalPrimaryWash else DeskCalSurfaceVariant,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(24.dp)) {
             Text(
                 text = TimeFormat.dayHeader(day.startMillis) + if (today) "  •  TODAY" else "",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (today) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = if (today) DeskCalPrimary else DeskCalInk,
             )
             if (day.events.isEmpty()) {
                 Text(
                     text = "No events",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DeskCalInkMuted,
                     modifier = Modifier.alpha(0.6f),
                 )
             }
@@ -213,27 +244,27 @@ private fun DaySection(day: DayUi, hour24: Boolean) {
 private fun EventRow(event: EventUi, hour24: Boolean) {
     Row(
         modifier = Modifier
-            .padding(top = 8.dp)
+            .padding(top = 12.dp)
             .alpha(if (event.isPast) 0.45f else 1f),
         verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = TimeFormat.timeRange(event.startMillis, event.endMillis, event.allDay, hour24),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
+            color = DeskCalInkBody,
             modifier = Modifier.width(110.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(
                 text = event.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleMedium,
+                color = DeskCalInk,
             )
             if (event.location.isNotBlank()) {
                 Text(
                     text = event.location,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DeskCalInkMuted,
                 )
             }
         }
@@ -249,20 +280,24 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState) {
         0L
     }
     val (statusText, statusColor) = when {
-        !state.online -> "Offline — showing cached data" to DeskCalWarn
-        state.syncStatus is SyncStatus.Syncing -> "Syncing…" to MaterialTheme.colorScheme.primary
-        state.syncStatus is SyncStatus.Error -> "Sync error: ${state.syncStatus.message}" to DeskCalError
-        else -> "OK" to DeskCalOk
+        !state.online -> "Offline — showing cached data" to DeskCalInkInverseMuted
+        state.syncStatus is SyncStatus.Syncing -> "Syncing…" to DeskCalPrimaryLight
+        state.syncStatus is SyncStatus.Error -> "Sync error: ${state.syncStatus.message}" to DeskCalErrorInverse
+        else -> "OK" to DeskCalPrimaryLight
     }
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        modifier = modifier,
+        color = DeskCalSurfaceDarkRaised,
+        shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp),
+    ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = TimeFormat.statusDate(state.now),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = DeskCalInkInverseMuted,
             )
             Text(
                 text = "  ·  " + if (nextSync > 0) {
@@ -270,14 +305,13 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState) {
                 } else {
                     "next sync —"
                 },
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = DeskCalInkInverseMuted,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = statusText,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium,
                 color = statusColor,
             )
         }
