@@ -26,8 +26,8 @@ android {
         applicationId = "com.deskcal"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.02"
+        versionCode = 4
+        versionName = "1.8"
     }
 
     signingConfigs {
