@@ -156,6 +156,7 @@ class DeskCalRepository(
     }
 
     suspend fun createEvent(
+        calendarPath: String,
         title: String,
         description: String,
         location: String,
@@ -167,7 +168,7 @@ class DeskCalRepository(
         val ics = IcsWriter.buildEvent(
             uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
         )
-        clientFactory(settings.settingsFlow.value).putEvent(calendarUrlFor(null), uid, ics, create = true)
+        clientFactory(settings.settingsFlow.value).putEvent(calendarUrlFor(calendarPath), uid, ics, create = true)
         syncNow()
     }
 

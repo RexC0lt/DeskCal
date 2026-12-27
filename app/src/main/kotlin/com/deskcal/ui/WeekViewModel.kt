@@ -8,6 +8,7 @@ import com.deskcal.data.Settings
 import com.deskcal.data.SettingsRepository
 import com.deskcal.caldav.CalDavException
 import com.deskcal.data.SyncStatus
+import com.deskcal.data.db.CalendarEntity
 import com.deskcal.util.Clock
 import com.deskcal.weather.WeatherFetcher
 import com.deskcal.weather.WeatherInfo
@@ -128,7 +129,15 @@ class WeekViewModel(
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
+    val calendars: StateFlow<List<CalendarEntity>> =
+        repository.observeCalendars().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList(),
+        )
+
     fun saveNewEvent(
+        calendarPath: String,
         title: String,
         description: String,
         location: String,
@@ -138,7 +147,7 @@ class WeekViewModel(
     ) {
         viewModelScope.launch {
             _actionError.value = null
-            val r = repository.createEvent(title, description, location, startMillis, endMillis, allDay)
+            val r = repository.createEvent(calendarPath, title, description, location, startMillis, endMillis, allDay)
             _actionError.value = r.exceptionOrNull()?.let { CalDavException.describe(it) }
             if (r.isSuccess) refresh()
         }

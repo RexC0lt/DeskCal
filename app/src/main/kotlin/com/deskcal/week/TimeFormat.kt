@@ -47,6 +47,22 @@ object TimeFormat {
         return "$startStr – ${fullFmt.format(Date(end))} · W$weekNo"
     }
 
+    fun formatDate(millis: Long, tz: TimeZone = TimeZone.getDefault()): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.format(Date(millis))
+
+    fun parseDate(text: String, tz: TimeZone = TimeZone.getDefault()): Long? {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = tz
+            isLenient = false
+        }
+        return try {
+            val d = fmt.parse(text.trim())
+            if (d != null) WeekLogic.dayStart(d.time, tz) else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun parseHourMinute(text: String): Int? {
         val parts = text.trim().split(":")
         if (parts.size != 2) return null

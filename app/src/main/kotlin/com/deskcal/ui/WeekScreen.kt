@@ -44,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deskcal.data.SyncStatus
+import com.deskcal.data.db.CalendarEntity
 import com.deskcal.ui.theme.DeskCalBackground
 import com.deskcal.ui.theme.DeskCalErrorInverse
 import com.deskcal.ui.theme.DeskCalHairline
@@ -101,6 +103,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
+    val calendars by viewModel.calendars.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
     LaunchedEffect(Unit) {
@@ -114,7 +117,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 
     var selectedEvent by remember { mutableStateOf<EventUi?>(null) }
-    var showNewEvent by remember { mutableStateOf(false) }
+    var newEventDay by remember { mutableStateOf<Long?>(null) }
     var editingEvent by remember { mutableStateOf<EventUi?>(null) }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -149,7 +152,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                 },
                 actions = {
                     IconButton(
-                        onClick = { showNewEvent = true },
+                        onClick = { newEventDay = WeekLogic.dayStart(state.now) },
                         modifier = Modifier.clip(RoundedCornerShape(3.dp)),
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = "New event")
@@ -220,6 +223,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                                     weekStart = weekStart,
                                     state = state,
                                     onEventClick = { selectedEvent = it },
+                                    onDayClick = { newEventDay = it },
                                     searchQuery = searchQuery,
                                 )
                             }
@@ -256,16 +260,19 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             },
         )
     }
-    if (showNewEvent) {
+    newEventDay?.let { day ->
         EventFormDialog(
             title = "New event",
             initial = null,
+            initialDay = day,
+            calendars = calendars,
+            defaultCalendarPath = state.settings.selectedCalendars.firstOrNull().orEmpty(),
             now = state.now,
             error = actionError,
-            onDismiss = { showNewEvent = false },
-            onSave = { title, description, location, start, end, allDay ->
-                showNewEvent = false
-                viewModel.saveNewEvent(title, description, location, start, end, allDay)
+            onDismiss = { newEventDay = null },
+            onSave = { calendarPath, title, description, location, start, end, allDay ->
+                newEventDay = null
+                viewModel.saveNewEvent(calendarPath, title, description, location, start, end, allDay)
             },
         )
     }
@@ -273,10 +280,13 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
         EventFormDialog(
             title = "Edit event",
             initial = ev,
+            initialDay = WeekLogic.dayStart(ev.startMillis),
+            calendars = calendars,
+            defaultCalendarPath = ev.calendarPath,
             now = state.now,
             error = actionError,
             onDismiss = { editingEvent = null },
-            onSave = { title, description, location, start, end, allDay ->
+            onSave = { _, title, description, location, start, end, allDay ->
                 editingEvent = null
                 viewModel.updateExistingEvent(
                     ev.uid, ev.calendarPath, title, description, location, start, end, allDay,
@@ -373,12 +383,21 @@ private fun EventDetailsDialog(
 private fun EventFormDialog(
     title: String,
     initial: EventUi?,
+    initialDay: Long,
+    calendars: List<CalendarEntity>,
+    defaultCalendarPath: String,
     now: Long,
     error: String?,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, location: String, start: Long, end: Long, allDay: Boolean) -> Unit,
+    onSave: (calendarPath: String, title: String, description: String, location: String, start: Long, end: Long, allDay: Boolean) -> Unit,
 ) {
     var titleText by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+    var selectedCalendar by remember(defaultCalendarPath) {
+        mutableStateOf(defaultCalendarPath.ifBlank { calendars.firstOrNull()?.path.orEmpty() })
+    }
+    var dateText by remember(initialDay) {
+        mutableStateOf(TimeFormat.formatDate(if (initial != null) initial.startMillis else initialDay))
+    }
     var locationText by remember(initial) { mutableStateOf(initial?.location.orEmpty()) }
     var descriptionText by remember(initial) { mutableStateOf(initial?.description.orEmpty()) }
     var allDay by remember(initial) { mutableStateOf(initial?.allDay ?: false) }
@@ -415,6 +434,35 @@ private fun EventFormDialog(
                     label = { Text("Description") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it },
+                    label = { Text("Date (yyyy-MM-dd)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (calendars.isNotEmpty()) {
+                    Text(
+                        text = "CALENDAR",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    calendars.forEach { cal ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedCalendar == cal.path,
+                                onClick = { selectedCalendar = cal.path },
+                            )
+                            Text(cal.displayName, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "No calendars selected — pick calendars in Settings first.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = allDay, onCheckedChange = { allDay = it })
                     Spacer(Modifier.width(12.dp))
@@ -450,7 +498,15 @@ private fun EventFormDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val baseDay = WeekLogic.dayStart(if (initial != null) initial.startMillis else now)
+                if (calendars.isNotEmpty() && selectedCalendar.isBlank()) {
+                    localError = "Choose a calendar"
+                    return@TextButton
+                }
+                val baseDay = TimeFormat.parseDate(dateText)
+                if (baseDay == null) {
+                    localError = "Enter a valid date (yyyy-MM-dd)"
+                    return@TextButton
+                }
                 val start: Long
                 val end: Long
                 if (allDay) {
@@ -466,7 +522,7 @@ private fun EventFormDialog(
                     start = baseDay + s * 60_000L
                     end = baseDay + e * 60_000L
                 }
-                onSave(titleText.trim(), descriptionText.trim(), locationText.trim(), start, end, allDay)
+                onSave(selectedCalendar, titleText.trim(), descriptionText.trim(), locationText.trim(), start, end, allDay)
             }) {
                 Text("Save")
             }
@@ -482,6 +538,7 @@ private fun WeekPage(
     weekStart: Long,
     state: WeekUiState,
     onEventClick: (EventUi) -> Unit,
+    onDayClick: (Long) -> Unit,
     searchQuery: String = "",
 ) {
     val filtered = remember(state.occurrences, searchQuery) {
@@ -517,7 +574,12 @@ private fun WeekPage(
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             items(visibleDays, key = { it.startMillis }) { day ->
-                DaySection(day = day, hour24 = state.settings.timeFormat24h, onEventClick = onEventClick)
+                DaySection(
+                    day = day,
+                    hour24 = state.settings.timeFormat24h,
+                    onEventClick = onEventClick,
+                    onDayClick = onDayClick,
+                )
             }
         }
     }
@@ -556,10 +618,23 @@ private fun AgendaRow(entry: AgendaEntry, hour24: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun DaySection(day: DayUi, hour24: Boolean, onEventClick: (EventUi) -> Unit) {
+private fun DaySection(
+    day: DayUi,
+    hour24: Boolean,
+    onEventClick: (EventUi) -> Unit,
+    onDayClick: (Long) -> Unit,
+) {
     val today = day.isToday
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (day.events.isEmpty()) {
+                    Modifier.clickable { onDayClick(day.startMillis) }
+                } else {
+                    Modifier
+                },
+            ),
         shape = RoundedCornerShape(3.dp),
         border = BorderStroke(
             1.dp,
@@ -575,11 +650,24 @@ private fun DaySection(day: DayUi, hour24: Boolean, onEventClick: (EventUi) -> U
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(24.dp)) {
-            Text(
-                text = TimeFormat.dayHeader(day.startMillis) + if (today) "  •  TODAY" else "",
-                style = MaterialTheme.typography.headlineSmall,
-                color = if (today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDayClick(day.startMillis) },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = TimeFormat.dayHeader(day.startMillis) + if (today) "  •  TODAY" else "",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Add event on this day",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (day.events.isEmpty()) {
                 Text(
                     text = "No events",

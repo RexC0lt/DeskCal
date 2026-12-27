@@ -38,6 +38,16 @@ class WeekLogicTest {
     }
 
     @Test
+    fun dateFormatRoundTripsToDayStart() {
+        val day = millis(2024, 6, 12, 15, 45)
+        val text = TimeFormat.formatDate(day, tz)
+        assertEquals("2024-06-12", text)
+        assertEquals(millis(2024, 6, 12), TimeFormat.parseDate(text, tz))
+        assertEquals(null, TimeFormat.parseDate("2024-13-40", tz))
+        assertEquals(null, TimeFormat.parseDate("yesterday", tz))
+    }
+
+    @Test
     fun parseHourMinuteValidatesInput() {
         assertEquals(9 * 60 + 5, TimeFormat.parseHourMinute("09:05"))
         assertEquals(23 * 60 + 59, TimeFormat.parseHourMinute("23:59"))
