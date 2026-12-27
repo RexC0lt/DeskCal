@@ -115,7 +115,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = DeskCalBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 modifier = Modifier
@@ -263,7 +263,7 @@ private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () ->
                 Text(
                     text = TimeFormat.timeRange(event.startMillis, event.endMillis, event.allDay, hour24),
                     style = MaterialTheme.typography.labelMedium,
-                    color = DeskCalInkMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (event.location.isNotBlank()) {
                     Text(text = "Location: ${event.location}")
@@ -272,7 +272,7 @@ private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () ->
                     Text(
                         text = event.description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = DeskCalInkBody,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -293,6 +293,7 @@ private fun WeekPage(weekStart: Long, state: WeekUiState, onEventClick: (EventUi
         now = state.now,
         hideEmptyDays = state.settings.hideEmptyDays,
         onlyCurrentAndNextDay = state.settings.onlyCurrentAndNextDay,
+        hidePastEvents = state.settings.hidePastEvents,
     )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 300.dp),
@@ -313,9 +314,16 @@ private fun DaySection(day: DayUi, hour24: Boolean, onEventClick: (EventUi) -> U
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(3.dp),
-        border = BorderStroke(1.dp, if (today) DeskCalPrimary else DeskCalHairline),
+        border = BorderStroke(
+            1.dp,
+            if (today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
         colors = CardDefaults.cardColors(
-            containerColor = if (today) DeskCalPrimaryWash else DeskCalSurfaceVariant,
+            containerColor = if (today) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -323,13 +331,13 @@ private fun DaySection(day: DayUi, hour24: Boolean, onEventClick: (EventUi) -> U
             Text(
                 text = TimeFormat.dayHeader(day.startMillis) + if (today) "  •  TODAY" else "",
                 style = MaterialTheme.typography.headlineSmall,
-                color = if (today) DeskCalPrimary else DeskCalInk,
+                color = if (today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             if (day.events.isEmpty()) {
                 Text(
                     text = "No events",
                     style = MaterialTheme.typography.bodySmall,
-                    color = DeskCalInkMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.alpha(0.6f),
                 )
             }
@@ -352,20 +360,20 @@ private fun EventRow(event: EventUi, hour24: Boolean, onClick: () -> Unit) {
         Text(
             text = TimeFormat.timeRange(event.startMillis, event.endMillis, event.allDay, hour24),
             style = MaterialTheme.typography.labelMedium,
-            color = DeskCalInkBody,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.width(110.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(
                 text = event.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = DeskCalInk,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             if (event.location.isNotBlank()) {
                 Text(
                     text = event.location,
                     style = MaterialTheme.typography.bodySmall,
-                    color = DeskCalInkMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

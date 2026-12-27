@@ -84,6 +84,7 @@ fun filterVisibleDays(
     now: Long,
     hideEmptyDays: Boolean,
     onlyCurrentAndNextDay: Boolean,
+    hidePastEvents: Boolean = false,
     tz: TimeZone = TimeZone.getDefault(),
 ): List<DayUi> {
     var result = days
@@ -91,6 +92,9 @@ fun filterVisibleDays(
         val todayStart = WeekLogic.dayStart(now, tz)
         val tomorrowStart = WeekLogic.addDays(todayStart, 1, tz)
         result = result.filter { it.startMillis == todayStart || it.startMillis == tomorrowStart }
+    }
+    if (hidePastEvents) {
+        result = result.map { day -> day.copy(events = day.events.filter { !it.isPast }) }
     }
     if (hideEmptyDays) {
         result = result.filter { it.events.isNotEmpty() || it.isToday }

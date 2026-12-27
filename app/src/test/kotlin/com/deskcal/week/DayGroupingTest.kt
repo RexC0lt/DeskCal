@@ -121,6 +121,27 @@ class DayGroupingTest {
     }
 
     @Test
+    fun hidePastEventsDropsFinishedEventsOfToday() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val ws = WeekLogic.weekStart(now, tz)
+        val past = occ("past", millis(2024, 6, 12, 9, 0), millis(2024, 6, 12, 10, 0))
+        val future = occ("future", millis(2024, 6, 12, 15, 0), millis(2024, 6, 12, 16, 0))
+        val days = buildDays(ws, listOf(past, future), now, tz)
+        val visible = filterVisibleDays(
+            days, now,
+            hideEmptyDays = false,
+            onlyCurrentAndNextDay = false,
+            hidePastEvents = true,
+            tz = tz,
+        )
+        val today = visible.first { it.isToday }
+        assertEquals(listOf("future"), today.events.map { it.uid })
+        // without the flag both remain
+        val all = filterVisibleDays(days, now, hideEmptyDays = false, onlyCurrentAndNextDay = false, tz = tz)
+        assertEquals(2, all.first { it.isToday }.events.size)
+    }
+
+    @Test
     fun onlyCurrentAndNextDayCombinesWithHideEmptyDays() {
         val now = millis(2024, 6, 12, 12, 0) // Wednesday
         val ws = WeekLogic.weekStart(now, tz)

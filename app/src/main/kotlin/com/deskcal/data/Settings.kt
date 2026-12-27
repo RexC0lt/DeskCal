@@ -11,6 +11,8 @@ data class Settings(
     val hideEmptyDays: Boolean = false,
     val onlyCurrentAndNextDay: Boolean = false,
     val textScale: Float = 1.0f,
+    val hidePastEvents: Boolean = false,
+    val darkTheme: Boolean = false,
     val nightModeEnabled: Boolean = false,
     val nightModeStartHour: Int = 22,
     val nightModeEndHour: Int = 7,

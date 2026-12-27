@@ -79,7 +79,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
     fun save(block: Settings.() -> Settings) = container.settings.update(block)
 
     Scaffold(
-        containerColor = DeskCalBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 modifier = Modifier
@@ -195,8 +195,8 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                         shape = RoundedCornerShape(3.dp),
                         border = BorderStroke(1.dp, DeskCalHairlineStrong),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = DeskCalBackground,
-                            contentColor = DeskCalInk,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                         onClick = {
                             scope.launch {
@@ -307,6 +307,20 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 }
             }
             item {
+                SwitchRow(
+                    title = "Hide past events of today",
+                    checked = settings.hidePastEvents,
+                    onCheckedChange = { save { copy(hidePastEvents = it) } },
+                )
+            }
+            item {
+                SwitchRow(
+                    title = "Dark theme",
+                    checked = settings.darkTheme,
+                    onCheckedChange = { save { copy(darkTheme = it) } },
+                )
+            }
+            item {
                 OutlinedTextField(
                     value = settings.lookAheadWeeks.toString(),
                     onValueChange = { v ->
@@ -392,7 +406,7 @@ private fun SectionTitle(text: String) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
-        color = DeskCalInkMuted,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 24.dp),
     )
 }

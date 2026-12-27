@@ -3,6 +3,7 @@ package com.deskcal.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -16,10 +17,7 @@ private val DeskCalShapes = Shapes(
     extraLarge = RoundedCornerShape(20.dp),
 )
 
-@Composable
-fun DeskCalTheme(textScale: Float = 1f, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+private val DeskCalLightColorScheme = lightColorScheme(
             primary = DeskCalPrimary,
             onPrimary = DeskCalOnPrimary,
             primaryContainer = DeskCalPrimaryContainer,
@@ -45,7 +43,40 @@ fun DeskCalTheme(textScale: Float = 1f, content: @Composable () -> Unit) {
             outlineVariant = DeskCalHairline,
             error = DeskCalError,
             onError = DeskCalOnPrimary,
-        ),
+        )
+
+private val DeskCalDarkColorScheme = darkColorScheme(
+    primary = DeskCalPrimaryLight,
+    onPrimary = DeskCalInk,
+    primaryContainer = DeskCalSurfaceDarkRow,
+    onPrimaryContainer = DeskCalInkInverse,
+    secondary = DeskCalSurfaceDarkRaised,
+    onSecondary = DeskCalInkInverse,
+    secondaryContainer = DeskCalSurfaceDarkRow,
+    onSecondaryContainer = DeskCalInkInverse,
+    tertiary = DeskCalPrimaryRaised,
+    onTertiary = DeskCalInk,
+    tertiaryContainer = DeskCalSurfaceDarkRow,
+    onTertiaryContainer = DeskCalInkInverse,
+    background = DeskCalSurfaceDark,
+    onBackground = DeskCalInkInverse,
+    surface = DeskCalSurfaceDarkCard,
+    onSurface = DeskCalInkInverse,
+    surfaceVariant = DeskCalSurfaceDarkRow,
+    onSurfaceVariant = DeskCalInkInverseMuted,
+    surfaceTint = Color.Transparent,
+    inverseSurface = DeskCalBackground,
+    inverseOnSurface = DeskCalInk,
+    outline = DeskCalHairlineDarkStrong,
+    outlineVariant = DeskCalHairlineDark,
+    error = DeskCalErrorInverse,
+    onError = DeskCalInk,
+)
+
+@Composable
+fun DeskCalTheme(textScale: Float = 1f, darkTheme: Boolean = false, content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (darkTheme) DeskCalDarkColorScheme else DeskCalLightColorScheme,
         typography = DeskCalTypography(textScale),
         shapes = DeskCalShapes,
         content = content,

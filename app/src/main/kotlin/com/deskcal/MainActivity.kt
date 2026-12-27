@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         setContent {
             val settings by container.settings.settingsFlow.collectAsStateWithLifecycle()
-            DeskCalTheme(textScale = settings.textScale) {
+            DeskCalTheme(textScale = settings.textScale, darkTheme = settings.darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     DeskCalRoot(
                         viewModel = viewModel,
