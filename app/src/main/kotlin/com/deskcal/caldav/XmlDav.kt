@@ -67,11 +67,13 @@ fun parseCalendarCollections(doc: Document, homeUrl: HttpUrl): List<DiscoveredCa
     return doc.descendantElements("response").mapNotNull { response ->
         val href = response.childElements("href").firstOrNull()?.textContent?.trim().orEmpty()
         if (href.isEmpty()) return@mapNotNull null
-        if (href.trimEnd('/') == homePath) return@mapNotNull null
+        // Resolve first, then compare encoded paths: hrefs may be absolute paths,
+        // relative references or full URLs, and only the resolved URL is comparable.
+        val url = homeUrl.resolve(href) ?: return@mapNotNull null
+        if (url.encodedPath.trimEnd('/') == homePath) return@mapNotNull null
         val resourceType = response.descendantElements("resourcetype").firstOrNull()
         val isCalendar = resourceType?.descendantElements("calendar")?.isNotEmpty() == true
         if (!isCalendar) return@mapNotNull null
-        val url = homeUrl.resolve(href) ?: return@mapNotNull null
         val displayName =
             response.descendantElements("displayname").firstOrNull()?.textContent?.trim()
                 ?.takeIf { it.isNotBlank() }

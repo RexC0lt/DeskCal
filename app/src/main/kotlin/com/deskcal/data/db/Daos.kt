@@ -47,4 +47,7 @@ interface CalendarDao {
 
     @Query("SELECT * FROM calendars ORDER BY displayName ASC")
     suspend fun getAll(): List<CalendarEntity>
+
+    @Query("DELETE FROM calendars WHERE path IN (:paths)")
+    suspend fun deleteByPaths(paths: List<String>)
 }

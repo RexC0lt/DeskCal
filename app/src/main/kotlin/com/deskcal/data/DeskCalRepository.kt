@@ -98,11 +98,21 @@ class DeskCalRepository(
             val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor, mondayFirst = s.weekStartMonday), -1)
             val rangeEnd = maxOf(now, anchor) + s.lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
             val client = clientFactory(s)
+            // Re-discover so stored calendar paths can be matched against what the
+            // server currently serves. "Test connection" only proves that discovery
+            // works; resolving a stale path against the base URL alone can still
+            // point at a resource that no longer exists (HTTP 404 on every REPORT).
+            val discovered = try {
+                client.discover()
+            } catch (_: Throwable) {
+                emptyList()
+            }
             val colors = db.calendarDao().getAll().associate { it.path to it.color }
             var firstError: Throwable? = null
+            val stale = mutableListOf<String>()
             for (path in s.selectedCalendars) {
                 try {
-                    val url = client.resolve(path) ?: continue
+                    val url = client.resolveCalendarUrl(path, discovered)
                     val icsBodies = client.fetchEvents(url, rangeStart, rangeEnd)
                     val rows = mutableListOf<OccurrenceEntity>()
                     for (body in icsBodies) {
@@ -130,15 +140,29 @@ class DeskCalRepository(
                     db.occurrenceDao().deleteOutsideRange(path, rangeStart, rangeEnd)
                     db.occurrenceDao().insertAll(rows)
                 } catch (e: Throwable) {
-                    if (firstError == null) firstError = e
+                    val caldav = CalDavException.from(e)
+                    val goneFromServer = caldav is CalDavException.NotFound && discovered.isNotEmpty() &&
+                        discovered.none { it.path == path }
+                    if (goneFromServer) stale += path else if (firstError == null) firstError = e
                 }
             }
+            if (stale.isNotEmpty()) {
+                settings.update { copy(selectedCalendars = selectedCalendars - stale.toSet()) }
+                db.calendarDao().deleteByPaths(stale)
+            }
             val at = clock.now()
-            if (firstError == null) {
+            val staleNote = if (stale.isNotEmpty()) {
+                "Not found on the server anymore, removed from the selection: " + stale.joinToString(", ")
+            } else null
+            if (firstError == null && staleNote == null) {
                 _syncStatus.value = SyncStatus.Ok(at)
                 settings.update { copy(lastSyncAt = at, lastSyncError = null) }
             } else {
-                val message = CalDavException.describe(firstError)
+                val message = if (firstError != null) {
+                    CalDavException.describe(firstError) + (staleNote?.let { " Also: $it" } ?: "")
+                } else {
+                    staleNote!!
+                }
                 _syncStatus.value = SyncStatus.Error(message, at)
                 settings.update { copy(lastSyncError = message) }
             }
@@ -147,12 +171,17 @@ class DeskCalRepository(
         }
     }
 
-    private fun calendarUrlFor(path: String?): HttpUrl {
+    private suspend fun calendarUrlFor(path: String?): HttpUrl {
         val s = settings.settingsFlow.value
         val effective = path?.takeIf { it.isNotBlank() } ?: s.selectedCalendars.firstOrNull()
         ?: throw CalDavException.HttpError(0, "No calendar selected")
         val client = clientFactory(s)
-        return client.resolve(effective) ?: throw CalDavException.HttpError(0, "Invalid calendar path: $effective")
+        val discovered = try {
+            client.discover()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        return client.resolveCalendarUrl(effective, discovered)
     }
 
     suspend fun createEvent(

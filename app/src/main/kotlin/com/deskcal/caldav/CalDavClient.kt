@@ -62,6 +62,25 @@ class CalDavClient private constructor(
 
     fun resolve(path: String): HttpUrl? = baseUrl.resolve(path)
 
+    /**
+     * Maps a stored calendar path to the URL to talk to. A fresh discovery wins:
+     * the stored path may predate a change of the server URL or reverse-proxy
+     * prefix (or the calendar may have been renamed/deleted server-side), in
+     * which case resolving it against the base URL points at a resource that no
+     * longer exists and every REPORT 404s even though discovery still works.
+     */
+    fun resolveCalendarUrl(path: String, discovered: List<DiscoveredCalendar>): HttpUrl {
+        discovered.firstOrNull { it.path == path }?.let { return it.url }
+        val p = path.trim('/')
+        if (p.isNotEmpty()) {
+            discovered.firstOrNull { d ->
+                val dp = d.path.trim('/')
+                dp.isNotEmpty() && (p.endsWith("/$dp") || dp.endsWith("/$p"))
+            }?.let { return it.url }
+        }
+        return resolve(path) ?: baseUrl
+    }
+
     suspend fun discover(): List<DiscoveredCalendar> = withContext(Dispatchers.IO) {
         val rootWellKnown = HttpUrl.Builder()
             .scheme(baseUrl.scheme)

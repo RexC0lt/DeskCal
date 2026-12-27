@@ -75,6 +75,41 @@ class XmlDavTest {
     }
 
     @Test
+    fun homeItselfIsSkippedEvenWhenHrefIsAbsoluteUrl() {
+        val doc = parseXml(
+            """
+            <?xml version='1.0' encoding='utf-8'?>
+            <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+              <D:response>
+                <D:href>https://cal.example.com/alice/</D:href>
+                <D:propstat>
+                  <D:prop>
+                    <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+                    <D:displayname>alice</D:displayname>
+                  </D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+              <D:response>
+                <D:href>/alice/personal/</D:href>
+                <D:propstat>
+                  <D:prop>
+                    <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+                    <D:displayname>Personal</D:displayname>
+                  </D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+            </D:multistatus>
+            """.trimIndent(),
+        )
+        val home = "https://cal.example.com/alice/".toHttpUrl()
+        val calendars = parseCalendarCollections(doc, home)
+        assertEquals(1, calendars.size)
+        assertEquals("/alice/personal/", calendars[0].path)
+    }
+
+    @Test
     fun extractsCalendarDataFromReportResponse() {
         val report = """
             <?xml version='1.0' encoding='utf-8'?>
