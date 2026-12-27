@@ -35,6 +35,7 @@ object RecurrenceExpander {
                     uid = event.uid,
                     title = event.title,
                     location = event.location,
+                    description = event.description,
                     startMillis = start,
                     endMillis = start + duration,
                     allDay = event.allDay,

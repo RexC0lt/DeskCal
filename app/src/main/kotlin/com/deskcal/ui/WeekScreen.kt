@@ -3,6 +3,7 @@ package com.deskcal.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -94,6 +97,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
         pagerState.animateScrollToPage(WeekViewModel.CENTER_PAGE)
     }
 
+    var selectedEvent by remember { mutableStateOf<EventUi?>(null) }
     var shift by remember { mutableStateOf(IntOffset(0, 0)) }
     LaunchedEffect(state.settings.burnInProtection) {
         if (state.settings.burnInProtection) {
@@ -163,7 +167,11 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                             state.currentWeekStart,
                             page - WeekViewModel.CENTER_PAGE,
                         )
-                        WeekPage(weekStart = weekStart, state = state)
+                        WeekPage(
+                            weekStart = weekStart,
+                            state = state,
+                            onEventClick = { selectedEvent = it },
+                        )
                     }
                 }
                 PullRefreshIndicator(
@@ -183,8 +191,47 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 }
 
+    selectedEvent?.let { ev ->
+        EventDetailsDialog(
+            event = ev,
+            hour24 = state.settings.timeFormat24h,
+            onDismiss = { selectedEvent = null },
+        )
+    }
+}
+
 @Composable
-private fun WeekPage(weekStart: Long, state: WeekUiState) {
+private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = event.title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = TimeFormat.timeRange(event.startMillis, event.endMillis, event.allDay, hour24),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = DeskCalInkMuted,
+                )
+                if (event.location.isNotBlank()) {
+                    Text(text = "Location: ${event.location}")
+                }
+                if (event.description.isNotBlank()) {
+                    Text(
+                        text = event.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DeskCalInkBody,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
+}
+
+@Composable
+private fun WeekPage(weekStart: Long, state: WeekUiState, onEventClick: (EventUi) -> Unit) {
     val days = remember(weekStart, state.occurrences, state.now) {
         buildDays(weekStart, state.occurrences, state.now)
     }
@@ -202,13 +249,13 @@ private fun WeekPage(weekStart: Long, state: WeekUiState) {
         horizontalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         items(visibleDays, key = { it.startMillis }) { day ->
-            DaySection(day = day, hour24 = state.settings.timeFormat24h)
+            DaySection(day = day, hour24 = state.settings.timeFormat24h, onEventClick = onEventClick)
         }
     }
 }
 
 @Composable
-private fun DaySection(day: DayUi, hour24: Boolean) {
+private fun DaySection(day: DayUi, hour24: Boolean, onEventClick: (EventUi) -> Unit) {
     val today = day.isToday
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -234,17 +281,18 @@ private fun DaySection(day: DayUi, hour24: Boolean) {
                 )
             }
             day.events.forEach { event ->
-                EventRow(event = event, hour24 = hour24)
+                EventRow(event = event, hour24 = hour24, onClick = { onEventClick(event) })
             }
         }
     }
 }
 
 @Composable
-private fun EventRow(event: EventUi, hour24: Boolean) {
+private fun EventRow(event: EventUi, hour24: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(top = 12.dp)
+            .clickable(onClick = onClick)
             .alpha(if (event.isPast) 0.45f else 1f),
         verticalAlignment = Alignment.Top,
     ) {

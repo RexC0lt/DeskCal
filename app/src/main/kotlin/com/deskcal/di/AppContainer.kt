@@ -20,7 +20,9 @@ class AppContainer(context: Context) {
 
     val settings: SettingsRepository = SettingsRepository(appContext)
 
-    val db: AppDatabase = Room.databaseBuilder(appContext, AppDatabase::class.java, "deskcal.db").build()
+    val db: AppDatabase = Room.databaseBuilder(appContext, AppDatabase::class.java, "deskcal.db")
+        .fallbackToDestructiveMigration()
+        .build()
 
     val clock: Clock = Clock.SYSTEM
 

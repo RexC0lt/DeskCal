@@ -52,6 +52,7 @@ object IcsParser {
         val title = event.getProperty<Property>(Property.SUMMARY)?.value?.trim().orEmpty()
             .ifBlank { "(No title)" }
         val location = event.getProperty<Property>(Property.LOCATION)?.value?.trim().orEmpty()
+        val description = event.getProperty<Property>(Property.DESCRIPTION)?.value?.trim().orEmpty()
         val rule = event.getProperty<Property>(Property.RRULE)?.value?.let { RecurrenceRule.parse(it, defaultTz) }
         val exceptions = mutableSetOf<Long>()
         for (exdate in event.getProperties<Property>(Property.EXDATE)) {
@@ -64,6 +65,7 @@ object IcsParser {
             uid = uid,
             title = title,
             location = location,
+            description = description,
             startMillis = start.millis,
             endMillis = endMillis.coerceAtLeast(start.millis),
             allDay = allDay,

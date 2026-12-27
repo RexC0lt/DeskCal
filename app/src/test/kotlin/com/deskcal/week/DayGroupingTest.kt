@@ -23,7 +23,7 @@ class DayGroupingTest {
         start: Long,
         end: Long,
         allDay: Boolean = false,
-    ) = OccurrenceLike(uid, "title-$uid", "loc", start, end, allDay, null)
+    ) = OccurrenceLike(uid, "title-$uid", "loc", "", start, end, allDay, null)
 
     @Test
     fun multiDayEventAppearsOnEachCoveredDay() {

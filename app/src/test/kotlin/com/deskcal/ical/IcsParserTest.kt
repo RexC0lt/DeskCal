@@ -22,6 +22,7 @@ class IcsParserTest {
         DTEND;TZID=Europe/Berlin:20240610T100000
         SUMMARY:Team standup
         LOCATION:Room 4
+        DESCRIPTION:Weekly sync with the team
         END:VEVENT
         BEGIN:VEVENT
         UID:event-2@test
@@ -60,6 +61,12 @@ class IcsParserTest {
         assertTrue(e.allDay)
         assertEquals("Conference", e.title)
         assertEquals(24L * 60 * 60 * 1000, e.endMillis - e.startMillis)
+    }
+
+    @Test
+    fun parsesDescription() {
+        val e = IcsParser.parseCalendar(sample, tz).first { it.uid == "event-1@test" }
+        assertEquals("Weekly sync with the team", e.description)
     }
 
     @Test

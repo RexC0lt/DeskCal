@@ -14,6 +14,7 @@ data class OccurrenceEntity(
     val startMillis: Long,
     val title: String,
     val location: String,
+    val description: String,
     val endMillis: Long,
     val allDay: Boolean,
     val calendarColor: String?,
