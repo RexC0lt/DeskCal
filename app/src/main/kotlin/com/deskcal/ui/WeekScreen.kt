@@ -286,10 +286,10 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             now = state.now,
             error = actionError,
             onDismiss = { editingEvent = null },
-            onSave = { _, title, description, location, start, end, allDay ->
+            onSave = { calendarPath, title, description, location, start, end, allDay ->
                 editingEvent = null
                 viewModel.updateExistingEvent(
-                    ev.uid, ev.calendarPath, title, description, location, start, end, allDay,
+                    ev.uid, ev.calendarPath, calendarPath, title, description, location, start, end, allDay,
                 )
             },
         )

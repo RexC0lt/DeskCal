@@ -156,6 +156,7 @@ class WeekViewModel(
     fun updateExistingEvent(
         uid: String,
         calendarPath: String,
+        targetCalendarPath: String,
         title: String,
         description: String,
         location: String,
@@ -166,7 +167,7 @@ class WeekViewModel(
         viewModelScope.launch {
             _actionError.value = null
             val r = repository.updateEvent(
-                uid, calendarPath, title, description, location, startMillis, endMillis, allDay,
+                uid, calendarPath, targetCalendarPath, title, description, location, startMillis, endMillis, allDay,
             )
             _actionError.value = r.exceptionOrNull()?.let { CalDavException.describe(it) }
             if (r.isSuccess) refresh()

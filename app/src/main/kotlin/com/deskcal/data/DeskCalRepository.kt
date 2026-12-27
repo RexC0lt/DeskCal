@@ -84,8 +84,12 @@ class DeskCalRepository(
             Result.failure(CalDavException.from(e))
         }
 
-    suspend fun syncNow(anchorWeek: Long? = null) {
-        if (!syncMutex.tryLock()) return
+    suspend fun syncNow(anchorWeek: Long? = null, force: Boolean = false) {
+        if (force) {
+            syncMutex.lock()
+        } else if (!syncMutex.tryLock()) {
+            return
+        }
         try {
             val s = settings.settingsFlow.value
             if (!s.setupCompleted || s.serverUrl.isBlank()) {
@@ -137,7 +141,11 @@ class DeskCalRepository(
                         } catch (_: Exception) {
                         }
                     }
+                    // Replace everything inside the synced range for this calendar:
+                    // events deleted or moved on the server must not linger in the
+                    // local cache (insertAll alone only overwrites existing keys).
                     db.occurrenceDao().deleteOutsideRange(path, rangeStart, rangeEnd)
+                    db.occurrenceDao().deleteInRange(path, rangeStart, rangeEnd)
                     db.occurrenceDao().insertAll(rows)
                 } catch (e: Throwable) {
                     val caldav = CalDavException.from(e)
@@ -198,12 +206,13 @@ class DeskCalRepository(
             uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
         )
         clientFactory(settings.settingsFlow.value).putEvent(calendarUrlFor(calendarPath), uid, ics, create = true)
-        syncNow()
+        syncNow(force = true)
     }
 
     suspend fun updateEvent(
         uid: String,
         calendarPath: String,
+        targetCalendarPath: String,
         title: String,
         description: String,
         location: String,
@@ -211,16 +220,22 @@ class DeskCalRepository(
         endMillis: Long,
         allDay: Boolean,
     ): Result<Unit> = runCatching {
-        val url = calendarUrlFor(calendarPath)
+        val client = clientFactory(settings.settingsFlow.value)
         val ics = IcsWriter.buildEvent(
             uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
         )
-        clientFactory(settings.settingsFlow.value).putEvent(url, uid, ics, create = false)
-        syncNow()
+        if (targetCalendarPath.isNotBlank() && targetCalendarPath != calendarPath) {
+            // Moved to another calendar: remove the old resource, create in the new one.
+            client.deleteEvent(calendarUrlFor(calendarPath), uid)
+            client.putEvent(calendarUrlFor(targetCalendarPath), uid, ics, create = true)
+        } else {
+            client.putEvent(calendarUrlFor(calendarPath), uid, ics, create = false)
+        }
+        syncNow(force = true)
     }
 
     suspend fun deleteEvent(uid: String, calendarPath: String): Result<Unit> = runCatching {
         clientFactory(settings.settingsFlow.value).deleteEvent(calendarUrlFor(calendarPath), uid)
-        syncNow()
+        syncNow(force = true)
     }
 }

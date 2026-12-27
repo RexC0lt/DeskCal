@@ -25,6 +25,12 @@ interface OccurrenceDao {
     )
     suspend fun deleteOutsideRange(path: String, rangeStart: Long, rangeEnd: Long)
 
+    @Query(
+        "DELETE FROM occurrences WHERE calendarPath = :path " +
+            "AND startMillis < :rangeEnd AND endMillis > :rangeStart"
+    )
+    suspend fun deleteInRange(path: String, rangeStart: Long, rangeEnd: Long)
+
     @Query("DELETE FROM occurrences WHERE calendarPath = :path")
     suspend fun deleteForCalendar(path: String)
 
