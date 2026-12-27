@@ -195,14 +195,12 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                         )
                     }
                 }
+                StatusLine(
+                    modifier = Modifier.fillMaxWidth(),
+                    state = state,
+                    weather = weather,
+                )
             }
-            StatusLine(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                state = state,
-                weather = weather,
-            )
         }
     }
 
