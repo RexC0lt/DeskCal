@@ -163,6 +163,15 @@ class CalDavClient private constructor(
         body: RequestBody?,
         extraHeaders: Map<String, String> = emptyMap(),
     ): Triple<Int, String?, String> = withContext(Dispatchers.IO) {
+        davRequestBlocking(url, method, body, extraHeaders)
+    }
+
+    private fun davRequestBlocking(
+        url: HttpUrl,
+        method: String,
+        body: RequestBody?,
+        extraHeaders: Map<String, String>,
+    ): Triple<Int, String?, String> {
         var currentUrl = url
         var redirects = 0
         while (true) {
@@ -176,7 +185,7 @@ class CalDavClient private constructor(
                 redirects++
                 continue
             }
-            return@withContext Triple(code, location, text)
+            return Triple(code, location, text)
         }
     }
 
