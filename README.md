@@ -12,6 +12,9 @@ installs update in place.
 
 - **Week view** (Monday–Sunday), one section per day, swipe left/right to move between weeks,
   auto-advances to the new week when the current week ends.
+- **Month view** with a month grid (event bars per day, today highlighted); switch between
+  Week / Agenda / Month directly from the top bar — no trip to Settings needed. Tapping a day
+  in the month grid jumps to that week in the week view; ‹ › / Today navigate months.
 - Each event shows start–end time (24-hour by default, 12-hour optional), title and location.
   All-day events are marked **All day**; today is highlighted; past events of today are dimmed.
 - Days without events can be hidden (settings), and the view can be limited to the current and
@@ -30,7 +33,7 @@ installs update in place.
 - **Read/write**: create, edit and delete events directly on the server (CalDAV `PUT`/`DELETE`),
   then re-sync.
 - **Search** across all cached events, configurable week start (Mon/Sun), week number in the
-  header.
+  header, and an **agenda list** view as an alternative to the day cards.
 - **Optional always-on desk mode**: screen stays on while the app is visible
   (`FLAG_KEEP_SCREEN_ON`), night mode dims the screen between configurable hours, optional
   launch-on-boot, and a subtle 1–2 px content shift every 60 s to guard against OLED burn-in

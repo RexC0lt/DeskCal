@@ -55,7 +55,7 @@ class SettingsRepository(context: Context) {
         showWeather = prefs.getBoolean(KEY_SHOW_WEATHER, false),
         weatherLatitude = prefs.getString(KEY_WEATHER_LAT, "52.52")?.toDoubleOrNull() ?: 52.52,
         weatherLongitude = prefs.getString(KEY_WEATHER_LON, "13.405")?.toDoubleOrNull() ?: 13.405,
-        viewMode = prefs.getString(KEY_VIEW_MODE, "days")?.takeIf { it == "agenda" } ?: "days",
+        viewMode = prefs.getString(KEY_VIEW_MODE, "days")?.takeIf { it == "agenda" || it == "month" } ?: "days",
         reminderMinutesBefore = prefs.getInt(KEY_REMINDER_MIN, 0),
         weekStartMonday = prefs.getBoolean(KEY_WEEK_START_MONDAY, true),
         nightModeEnabled = prefs.getBoolean(KEY_NIGHT_MODE, false),

@@ -329,7 +329,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
             }
             item {
                 Column {
-                    listOf("days" to "Day cards", "agenda" to "Agenda list").forEach { (mode, label) ->
+                    listOf("days" to "Day cards", "agenda" to "Agenda list", "month" to "Month grid").forEach { (mode, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = settings.viewMode == mode,

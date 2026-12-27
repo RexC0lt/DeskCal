@@ -30,6 +30,13 @@ object TimeFormat {
         SimpleDateFormat("EEE d MMM", Locale.getDefault()).apply { timeZone = tz }
             .format(Date(dayMillis))
 
+    fun weekdayNarrow(
+        dayMillis: Long,
+        tz: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String =
+        SimpleDateFormat("EEEEEE", locale).apply { timeZone = tz }.format(Date(dayMillis))
+
     fun weekLabel(weekStart: Long, tz: TimeZone = TimeZone.getDefault(), mondayFirst: Boolean = true): String {
         val end = WeekLogic.addDays(weekStart, 6, tz)
         val dayFmt = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }

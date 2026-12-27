@@ -2,6 +2,7 @@ package com.deskcal.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -26,9 +30,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CalendarViewWeek
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -54,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -61,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,7 +96,10 @@ import com.deskcal.ui.theme.DeskCalSurfaceVariant
 import com.deskcal.week.AgendaEntry
 import com.deskcal.week.DayUi
 import com.deskcal.week.EventUi
+import com.deskcal.week.MonthCell
 import com.deskcal.week.buildAgenda
+import com.deskcal.week.buildMonth
+import com.deskcal.week.monthLabel
 import com.deskcal.week.TimeFormat
 import com.deskcal.week.WeekLogic
 import com.deskcal.weather.WeatherInfo
@@ -96,6 +110,7 @@ import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.searchOccurrences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
@@ -104,6 +119,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val calendars by viewModel.calendars.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
     LaunchedEffect(Unit) {
@@ -143,14 +159,49 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     .clip(RoundedCornerShape(8.dp)),
                 title = {
                     Text(
-                        text = TimeFormat.weekLabel(
-                            state.displayedWeekStart,
-                            mondayFirst = state.settings.weekStartMonday,
-                        ),
+                        text = if (state.settings.viewMode == "month") {
+                            monthLabel(state.displayedMonthStart)
+                        } else {
+                            TimeFormat.weekLabel(
+                                state.displayedWeekStart,
+                                mondayFirst = state.settings.weekStartMonday,
+                            )
+                        },
                         style = MaterialTheme.typography.titleMedium,
                     )
                 },
                 actions = {
+                    val mode = state.settings.viewMode
+                    IconButton(
+                        onClick = { viewModel.setViewMode("days") },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
+                        Icon(
+                            Icons.Filled.CalendarViewWeek,
+                            contentDescription = "Week view",
+                            tint = if (mode == "days") DeskCalPrimaryLight else DeskCalInkInverseMuted,
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.setViewMode("agenda") },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
+                        Icon(
+                            Icons.Filled.ViewAgenda,
+                            contentDescription = "Agenda view",
+                            tint = if (mode == "agenda") DeskCalPrimaryLight else DeskCalInkInverseMuted,
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.setViewMode("month") },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
+                        Icon(
+                            Icons.Filled.CalendarMonth,
+                            contentDescription = "Month view",
+                            tint = if (mode == "month") DeskCalPrimaryLight else DeskCalInkInverseMuted,
+                        )
+                    }
                     IconButton(
                         onClick = { newEventDay = WeekLogic.dayStart(state.now) },
                         modifier = Modifier.clip(RoundedCornerShape(3.dp)),
@@ -214,7 +265,34 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                                 CircularProgressIndicator(color = DeskCalPrimary)
                             }
                         } else {
-                            HorizontalPager(state = pagerState) { page ->
+                            val monthMode = state.settings.viewMode == "month"
+                            if (monthMode) {
+                                MonthPage(
+                                    monthStart = state.displayedMonthStart,
+                                    state = state,
+                                    onPrevMonth = { viewModel.onMonthNav(-1) },
+                                    onNextMonth = { viewModel.onMonthNav(1) },
+                                    onToday = { viewModel.onTodayMonth() },
+                                    onDayClick = { dayStart ->
+                                        viewModel.showDayInWeekView(dayStart)
+                                        val target = WeekLogic.weekStart(
+                                            dayStart,
+                                            mondayFirst = state.settings.weekStartMonday,
+                                        )
+                                        val page = (WeekViewModel.CENTER_PAGE +
+                                            WeekLogic.weeksBetween(state.currentWeekStart, target))
+                                            .coerceIn(0, WeekViewModel.PAGE_COUNT - 1)
+                                        scope.launch { pagerState.animateScrollToPage(page) }
+                                    },
+                                    searchQuery = searchQuery,
+                                )
+                            }
+                            // Keep the pager composed (zero-sized in month mode) so that
+                            // jumping from a month cell to the week view can scroll it.
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = if (monthMode) Modifier.size(0.dp) else Modifier.fillMaxSize(),
+                            ) { page ->
                                 val weekStart = WeekLogic.addWeeks(
                                     state.currentWeekStart,
                                     page - WeekViewModel.CENTER_PAGE,
@@ -583,6 +661,134 @@ private fun WeekPage(
             }
         }
     }
+}
+
+@Composable
+private fun MonthPage(
+    monthStart: Long,
+    state: WeekUiState,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onToday: () -> Unit,
+    onDayClick: (Long) -> Unit,
+    searchQuery: String = "",
+) {
+    val filtered = remember(state.occurrences, searchQuery) {
+        searchOccurrences(state.occurrences, searchQuery)
+    }
+    val weeks = remember(monthStart, filtered, state.now, state.settings.weekStartMonday) {
+        buildMonth(monthStart, filtered, state.now, mondayFirst = state.settings.weekStartMonday)
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onPrevMonth,
+                    modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                ) {
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous month")
+                }
+                Text(
+                    text = monthLabel(monthStart),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                IconButton(
+                    onClick = onNextMonth,
+                    modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                ) {
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Next month")
+                }
+            }
+            TextButton(onClick = onToday) { Text("Today") }
+        }
+        val headerDay = weeks.firstOrNull()?.firstOrNull()?.day?.startMillis ?: monthStart
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            for (i in 0..6) {
+                Text(
+                    text = TimeFormat.weekdayNarrow(WeekLogic.addDays(headerDay, i)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            items(weeks, key = { week -> week.first().day.startMillis }) { week ->
+                Row(Modifier.fillMaxWidth().height(76.dp)) {
+                    week.forEach { cell ->
+                        MonthDayCell(cell = cell, onClick = { onDayClick(cell.day.startMillis) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthDayCell(cell: MonthCell, onClick: () -> Unit) {
+    val today = cell.day.isToday
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+    ) {
+        Text(
+            text = cell.dayOfMonth.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = when {
+                today -> MaterialTheme.colorScheme.primary
+                cell.inMonth -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+            },
+        )
+        val events = cell.day.events
+        if (events.isNotEmpty()) {
+            Column(Modifier.align(Alignment.BottomStart)) {
+                events.take(3).forEach { ev ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .padding(top = 2.dp)
+                            .background(eventColor(ev), RoundedCornerShape(1.dp)),
+                    )
+                }
+                if (events.size > 3) {
+                    Text(
+                        text = "+${events.size - 3}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun eventColor(event: EventUi): Color {
+    val parsed = event.calendarColor?.let {
+        try {
+            Color(android.graphics.Color.parseColor(it))
+        } catch (_: Exception) {
+            null
+        }
+    }
+    return parsed ?: MaterialTheme.colorScheme.primary
 }
 
 @Composable

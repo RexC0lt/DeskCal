@@ -14,6 +14,8 @@ import com.deskcal.weather.WeatherFetcher
 import com.deskcal.weather.WeatherInfo
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.WeekLogic
+import com.deskcal.week.addMonths
+import com.deskcal.week.monthStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 
 data class WeekUiState(
     val displayedWeekStart: Long,
+    val displayedMonthStart: Long = 0L,
     val currentWeekStart: Long,
     val now: Long,
     val occurrences: List<OccurrenceLike> = emptyList(),
@@ -46,6 +49,7 @@ class WeekViewModel(
     private val _displayedWeek = MutableStateFlow(
         WeekLogic.weekStart(clock.now(), mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday)
     )
+    private val _displayedMonth = MutableStateFlow(monthStart(clock.now()))
     private val _currentWeek = MutableStateFlow(
         WeekLogic.weekStart(clock.now(), mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday)
     )
@@ -61,20 +65,28 @@ class WeekViewModel(
             _displayedWeek,
             _currentWeek,
             _now,
-            settingsRepo.settingsFlow,
-        ) { (sync, online), displayed, current, now, settings ->
-            Quint(displayed, current, now, settings, sync, online)
+            combine(_displayedMonth, settingsRepo.settingsFlow) { month, settings -> month to settings },
+        ) { (sync, online), displayed, current, now, monthAndSettings ->
+            val (month, settings) = monthAndSettings
+            Inputs(displayed, month, current, now, settings, sync, online)
         }
             .flatMapLatest { t ->
-                val rangeStart = WeekLogic.addWeeks(t.current, -8)
-                val rangeEnd = WeekLogic.addWeeks(t.current, t.settings.lookAheadWeeks + 4)
+                val s = t.settings
+                val (rangeStart, rangeEnd) = if (s.viewMode == "month") {
+                    // cover the whole month grid incl. the padding days of the edge weeks
+                    WeekLogic.addDays(t.displayedMonth, -7) to
+                        WeekLogic.addDays(addMonths(t.displayedMonth, 1), 7)
+                } else {
+                    WeekLogic.addWeeks(t.current, -8) to WeekLogic.addWeeks(t.current, s.lookAheadWeeks + 4)
+                }
                 repository.observeRange(rangeStart, rangeEnd).map { occurrences ->
                     WeekUiState(
                         displayedWeekStart = t.displayed,
+                        displayedMonthStart = t.displayedMonth,
                         currentWeekStart = t.current,
                         now = t.now,
                         occurrences = occurrences,
-                        settings = t.settings,
+                        settings = s,
                         syncStatus = t.sync,
                         online = t.online,
                         loading = false,
@@ -86,6 +98,7 @@ class WeekViewModel(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = WeekUiState(
                     displayedWeekStart = _displayedWeek.value,
+                    displayedMonthStart = _displayedMonth.value,
                     currentWeekStart = _currentWeek.value,
                     now = _now.value,
                     settings = settingsRepo.settingsFlow.value,
@@ -122,8 +135,44 @@ class WeekViewModel(
         _displayedWeek.value = WeekLogic.addWeeks(currentWeek, page - CENTER_PAGE)
     }
 
+    fun setViewMode(mode: String) {
+        val mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
+        if (mode == "month") {
+            _displayedMonth.value = monthStart(_displayedWeek.value)
+        } else {
+            _displayedWeek.value = WeekLogic.weekStart(_displayedMonth.value, mondayFirst = mondayFirst)
+        }
+        settingsRepo.update { copy(viewMode = mode) }
+    }
+
+    fun onMonthNav(deltaMonths: Int) {
+        _displayedMonth.value = addMonths(_displayedMonth.value, deltaMonths)
+        refresh()
+    }
+
+    fun onTodayMonth() {
+        _displayedMonth.value = monthStart(clock.now())
+        refresh()
+    }
+
+    /** Month cell tap: jump into the day-cards view at that day's week. */
+    fun showDayInWeekView(dayStart: Long) {
+        val mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
+        _displayedWeek.value = WeekLogic.weekStart(dayStart, mondayFirst = mondayFirst)
+        settingsRepo.update { copy(viewMode = "days") }
+    }
+
     fun refresh() {
-        viewModelScope.launch { repository.syncNow(_displayedWeek.value) }
+        viewModelScope.launch {
+            val s = settingsRepo.settingsFlow.value
+            val anchor = if (s.viewMode == "month") {
+                // anchor a week before the month so the sync range covers the whole grid
+                WeekLogic.addDays(_displayedMonth.value, -7)
+            } else {
+                _displayedWeek.value
+            }
+            repository.syncNow(anchor)
+        }
     }
 
     private val _actionError = MutableStateFlow<String?>(null)
@@ -183,8 +232,9 @@ class WeekViewModel(
         }
     }
 
-    private data class Quint(
+    private data class Inputs(
         val displayed: Long,
+        val displayedMonth: Long,
         val current: Long,
         val now: Long,
         val settings: Settings,
