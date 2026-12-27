@@ -321,6 +321,19 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 )
             }
             item {
+                Column {
+                    listOf("days" to "Day cards", "agenda" to "Agenda list").forEach { (mode, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = settings.viewMode == mode,
+                                onClick = { save { copy(viewMode = mode) } },
+                            )
+                            Text("View: $label")
+                        }
+                    }
+                }
+            }
+            item {
                 OutlinedTextField(
                     value = settings.lookAheadWeeks.toString(),
                     onValueChange = { v ->

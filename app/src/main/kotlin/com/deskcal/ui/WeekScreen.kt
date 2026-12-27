@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,8 +76,10 @@ import com.deskcal.ui.theme.DeskCalPrimaryLight
 import com.deskcal.ui.theme.DeskCalPrimaryWash
 import com.deskcal.ui.theme.DeskCalSurfaceDarkRaised
 import com.deskcal.ui.theme.DeskCalSurfaceVariant
+import com.deskcal.week.AgendaEntry
 import com.deskcal.week.DayUi
 import com.deskcal.week.EventUi
+import com.deskcal.week.buildAgenda
 import com.deskcal.week.TimeFormat
 import com.deskcal.week.WeekLogic
 import com.deskcal.weather.WeatherInfo
@@ -298,16 +302,61 @@ private fun WeekPage(weekStart: Long, state: WeekUiState, onEventClick: (EventUi
         onlyCurrentAndNextDay = state.settings.onlyCurrentAndNextDay,
         hidePastEvents = state.settings.hidePastEvents,
     )
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 300.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        items(visibleDays, key = { it.startMillis }) { day ->
-            DaySection(day = day, hour24 = state.settings.timeFormat24h, onEventClick = onEventClick)
+    if (state.settings.viewMode == "agenda") {
+        val agenda = remember(visibleDays) { buildAgenda(visibleDays) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(24.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            items(agenda, key = { "${it.dayStartMillis}-${it.event.uid}-${it.event.startMillis}" }) { entry ->
+                AgendaRow(entry = entry, hour24 = state.settings.timeFormat24h, onClick = { onEventClick(entry.event) })
+            }
         }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 300.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(24.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            items(visibleDays, key = { it.startMillis }) { day ->
+                DaySection(day = day, hour24 = state.settings.timeFormat24h, onEventClick = onEventClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgendaRow(entry: AgendaEntry, hour24: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 10.dp)
+            .alpha(if (entry.event.isPast) 0.45f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = TimeFormat.dayHeader(entry.dayStartMillis),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(110.dp),
+        )
+        Text(
+            text = TimeFormat.timeRange(entry.event.startMillis, entry.event.endMillis, entry.event.allDay, hour24),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.width(110.dp),
+        )
+        Text(
+            text = entry.event.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

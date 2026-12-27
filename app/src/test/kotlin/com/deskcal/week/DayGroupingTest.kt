@@ -121,6 +121,19 @@ class DayGroupingTest {
     }
 
     @Test
+    fun buildAgendaFlattensDaysAndSortsByStart() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val ws = WeekLogic.weekStart(now, tz)
+        val a = occ("a", millis(2024, 6, 13, 9, 0), millis(2024, 6, 13, 10, 0))
+        val b = occ("b", millis(2024, 6, 12, 15, 0), millis(2024, 6, 12, 16, 0))
+        val days = buildDays(ws, listOf(a, b), now, tz)
+        val agenda = buildAgenda(days)
+        assertEquals(listOf("b", "a"), agenda.map { it.event.uid })
+        assertEquals(millis(2024, 6, 12), agenda[0].dayStartMillis)
+        assertEquals(millis(2024, 6, 13), agenda[1].dayStartMillis)
+    }
+
+    @Test
     fun hidePastEventsDropsFinishedEventsOfToday() {
         val now = millis(2024, 6, 12, 12, 0)
         val ws = WeekLogic.weekStart(now, tz)

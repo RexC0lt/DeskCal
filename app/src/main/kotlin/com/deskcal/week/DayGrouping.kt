@@ -79,6 +79,15 @@ fun nowNext(occurrences: List<OccurrenceLike>, now: Long): NowNext {
     return NowNext(current = current, next = next)
 }
 
+data class AgendaEntry(
+    val dayStartMillis: Long,
+    val event: EventUi,
+)
+
+fun buildAgenda(days: List<DayUi>): List<AgendaEntry> =
+    days.flatMap { day -> day.events.map { AgendaEntry(dayStartMillis = day.startMillis, event = it) } }
+        .sortedWith(compareBy({ it.event.startMillis }, { if (it.event.allDay) 0 else 1 }))
+
 fun filterVisibleDays(
     days: List<DayUi>,
     now: Long,
