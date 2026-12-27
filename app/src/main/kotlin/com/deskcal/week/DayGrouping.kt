@@ -64,6 +64,21 @@ fun buildDays(
     }
 }
 
+data class NowNext(
+    val current: OccurrenceLike?,
+    val next: OccurrenceLike?,
+)
+
+fun nowNext(occurrences: List<OccurrenceLike>, now: Long): NowNext {
+    val current = occurrences
+        .filter { it.startMillis <= now && it.endMillis > now }
+        .minByOrNull { it.startMillis }
+    val next = occurrences
+        .filter { it.startMillis > now }
+        .minByOrNull { it.startMillis }
+    return NowNext(current = current, next = next)
+}
+
 fun filterVisibleDays(
     days: List<DayUi>,
     now: Long,

@@ -100,6 +100,27 @@ class DayGroupingTest {
     }
 
     @Test
+    fun nowNextPicksCurrentAndNextOccurrence() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val past = occ("past", millis(2024, 6, 12, 9, 0), millis(2024, 6, 12, 10, 0))
+        val ongoing = occ("now", millis(2024, 6, 12, 11, 0), millis(2024, 6, 12, 13, 0))
+        val later = occ("later", millis(2024, 6, 12, 15, 0), millis(2024, 6, 12, 16, 0))
+        val tomorrow = occ("tmrw", millis(2024, 6, 13, 9, 0), millis(2024, 6, 13, 10, 0))
+        val nn = nowNext(listOf(past, ongoing, later, tomorrow), now)
+        assertEquals("now", nn.current?.uid)
+        assertEquals("later", nn.next?.uid)
+    }
+
+    @Test
+    fun nowNextHandlesAllDayEventAsCurrent() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val allDay = occ("allday", millis(2024, 6, 12), millis(2024, 6, 13), allDay = true)
+        val nn = nowNext(listOf(allDay), now)
+        assertEquals("allday", nn.current?.uid)
+        assertEquals(null, nn.next)
+    }
+
+    @Test
     fun onlyCurrentAndNextDayCombinesWithHideEmptyDays() {
         val now = millis(2024, 6, 12, 12, 0) // Wednesday
         val ws = WeekLogic.weekStart(now, tz)

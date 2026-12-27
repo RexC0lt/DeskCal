@@ -53,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,6 +80,8 @@ import com.deskcal.week.TimeFormat
 import com.deskcal.week.WeekLogic
 import com.deskcal.week.buildDays
 import com.deskcal.week.filterVisibleDays
+import com.deskcal.week.nowNext
+import com.deskcal.week.OccurrenceLike
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -152,34 +156,39 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                 .fillMaxSize()
                 .offset { shift },
         ) {
-            val pullRefreshState = rememberPullRefreshState(
-                refreshing = state.syncStatus is SyncStatus.Syncing,
-                onRefresh = { viewModel.refresh() },
-            )
-            Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
-                if (state.loading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = DeskCalPrimary)
-                    }
-                } else {
-                    HorizontalPager(state = pagerState) { page ->
-                        val weekStart = WeekLogic.addWeeks(
-                            state.currentWeekStart,
-                            page - WeekViewModel.CENTER_PAGE,
-                        )
-                        WeekPage(
-                            weekStart = weekStart,
-                            state = state,
-                            onEventClick = { selectedEvent = it },
+            Column(Modifier.fillMaxSize()) {
+                NowNextBar(state = state)
+                Box(Modifier.weight(1f)) {
+                    val pullRefreshState = rememberPullRefreshState(
+                        refreshing = state.syncStatus is SyncStatus.Syncing,
+                        onRefresh = { viewModel.refresh() },
+                    )
+                    Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
+                        if (state.loading) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = DeskCalPrimary)
+                            }
+                        } else {
+                            HorizontalPager(state = pagerState) { page ->
+                                val weekStart = WeekLogic.addWeeks(
+                                    state.currentWeekStart,
+                                    page - WeekViewModel.CENTER_PAGE,
+                                )
+                                WeekPage(
+                                    weekStart = weekStart,
+                                    state = state,
+                                    onEventClick = { selectedEvent = it },
+                                )
+                            }
+                        }
+                        PullRefreshIndicator(
+                            refreshing = state.syncStatus is SyncStatus.Syncing,
+                            state = pullRefreshState,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                            contentColor = DeskCalPrimary,
                         )
                     }
                 }
-                PullRefreshIndicator(
-                    refreshing = state.syncStatus is SyncStatus.Syncing,
-                    state = pullRefreshState,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    contentColor = DeskCalPrimary,
-                )
             }
             StatusLine(
                 modifier = Modifier
@@ -198,6 +207,50 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             onDismiss = { selectedEvent = null },
         )
     }
+}
+
+@Composable
+private fun NowNextBar(state: WeekUiState) {
+    val nn = remember(state.occurrences, state.now) { nowNext(state.occurrences, state.now) }
+    if (nn.current == null && nn.next == null) return
+    val hour24 = state.settings.timeFormat24h
+    Surface(color = DeskCalSurfaceDarkRaised) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            nn.current?.let { ev ->
+                NowNextItem(
+                    label = "NOW",
+                    event = ev,
+                    detail = "until ${TimeFormat.time(ev.endMillis, hour24)}",
+                    color = DeskCalPrimaryLight,
+                )
+            }
+            nn.next?.let { ev ->
+                NowNextItem(
+                    label = "NEXT",
+                    event = ev,
+                    detail = if (ev.allDay) "all day" else TimeFormat.time(ev.startMillis, hour24),
+                    color = DeskCalInkInverseMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowNextItem(label: String, event: OccurrenceLike, detail: String, color: Color) {
+    Text(
+        text = "$label  ${event.title}  ·  $detail",
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
