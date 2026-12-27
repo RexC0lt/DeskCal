@@ -17,11 +17,15 @@ object WeekLogic {
         return cal.timeInMillis
     }
 
-    fun weekStart(millis: Long, tz: TimeZone = TimeZone.getDefault()): Long {
+    fun weekStart(millis: Long, tz: TimeZone = TimeZone.getDefault(), mondayFirst: Boolean = true): Long {
         val cal = Calendar.getInstance(tz)
         cal.timeInMillis = dayStart(millis, tz)
-        val daysSinceMonday = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        cal.add(Calendar.DAY_OF_MONTH, -daysSinceMonday)
+        val daysSinceStart = if (mondayFirst) {
+            (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        } else {
+            (cal.get(Calendar.DAY_OF_WEEK) + 6) % 7
+        }
+        cal.add(Calendar.DAY_OF_MONTH, -daysSinceStart)
         return cal.timeInMillis
     }
 

@@ -38,6 +38,20 @@ class WeekLogicTest {
     }
 
     @Test
+    fun weekStart_sundayFirst() {
+        // 2024-06-09 is a Sunday; with Sunday-first weeks it starts the week.
+        assertEquals(
+            millis(2024, 6, 9),
+            WeekLogic.weekStart(millis(2024, 6, 12, 10, 30), tz, mondayFirst = false),
+        )
+        // Monday-first: the week of Wed 2024-06-12 starts Mon 2024-06-10.
+        assertEquals(
+            millis(2024, 6, 10),
+            WeekLogic.weekStart(millis(2024, 6, 12, 10, 30), tz, mondayFirst = true),
+        )
+    }
+
+    @Test
     fun weekStart_sundayBelongsToPreviousMonday() {
         assertEquals(millis(2024, 6, 24), WeekLogic.weekStart(millis(2024, 6, 30, 23, 59), tz))
     }

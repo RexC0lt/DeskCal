@@ -30,7 +30,7 @@ object TimeFormat {
         SimpleDateFormat("EEE d MMM", Locale.getDefault()).apply { timeZone = tz }
             .format(Date(dayMillis))
 
-    fun weekLabel(weekStart: Long, tz: TimeZone = TimeZone.getDefault()): String {
+    fun weekLabel(weekStart: Long, tz: TimeZone = TimeZone.getDefault(), mondayFirst: Boolean = true): String {
         val end = WeekLogic.addDays(weekStart, 6, tz)
         val dayFmt = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }
         val fullFmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).apply { timeZone = tz }
@@ -39,7 +39,12 @@ object TimeFormat {
         } else {
             fullFmt.format(Date(weekStart))
         }
-        return "$startStr – ${fullFmt.format(Date(end))}"
+        val weekNo = Calendar.getInstance(tz).apply {
+            timeInMillis = weekStart
+            firstDayOfWeek = if (mondayFirst) Calendar.MONDAY else Calendar.SUNDAY
+            minimalDaysInFirstWeek = 4
+        }.get(Calendar.WEEK_OF_YEAR)
+        return "$startStr – ${fullFmt.format(Date(end))} · W$weekNo"
     }
 
     fun statusDate(millis: Long, tz: TimeZone = TimeZone.getDefault()): String =

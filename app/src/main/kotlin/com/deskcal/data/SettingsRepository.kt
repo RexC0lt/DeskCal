@@ -57,6 +57,7 @@ class SettingsRepository(context: Context) {
         weatherLongitude = prefs.getString(KEY_WEATHER_LON, "13.405")?.toDoubleOrNull() ?: 13.405,
         viewMode = prefs.getString(KEY_VIEW_MODE, "days")?.takeIf { it == "agenda" } ?: "days",
         reminderMinutesBefore = prefs.getInt(KEY_REMINDER_MIN, 0),
+        weekStartMonday = prefs.getBoolean(KEY_WEEK_START_MONDAY, true),
         nightModeEnabled = prefs.getBoolean(KEY_NIGHT_MODE, false),
         nightModeStartHour = prefs.getInt(KEY_NIGHT_START, 22),
         nightModeEndHour = prefs.getInt(KEY_NIGHT_END, 7),
@@ -86,6 +87,7 @@ class SettingsRepository(context: Context) {
             putString(KEY_WEATHER_LON, next.weatherLongitude.toString())
             putString(KEY_VIEW_MODE, next.viewMode)
             putInt(KEY_REMINDER_MIN, next.reminderMinutesBefore)
+            putBoolean(KEY_WEEK_START_MONDAY, next.weekStartMonday)
             putBoolean(KEY_NIGHT_MODE, next.nightModeEnabled)
             putInt(KEY_NIGHT_START, next.nightModeStartHour)
             putInt(KEY_NIGHT_END, next.nightModeEndHour)
@@ -126,6 +128,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_WEATHER_LON = "weather_longitude"
         private const val KEY_VIEW_MODE = "view_mode"
         private const val KEY_REMINDER_MIN = "reminder_minutes_before"
+        private const val KEY_WEEK_START_MONDAY = "week_start_monday"
         private const val KEY_NIGHT_MODE = "night_mode_enabled"
         private const val KEY_NIGHT_START = "night_mode_start_hour"
         private const val KEY_NIGHT_END = "night_mode_end_hour"

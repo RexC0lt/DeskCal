@@ -41,8 +41,12 @@ class WeekViewModel(
     private val clock: Clock,
 ) : ViewModel() {
 
-    private val _displayedWeek = MutableStateFlow(WeekLogic.weekStart(clock.now()))
-    private val _currentWeek = MutableStateFlow(WeekLogic.weekStart(clock.now()))
+    private val _displayedWeek = MutableStateFlow(
+        WeekLogic.weekStart(clock.now(), mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday)
+    )
+    private val _currentWeek = MutableStateFlow(
+        WeekLogic.weekStart(clock.now(), mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday)
+    )
     private val _now = MutableStateFlow(clock.now())
     private val _weather = MutableStateFlow<WeatherInfo?>(null)
     private val weatherFetcher = WeatherFetcher()
@@ -91,7 +95,10 @@ class WeekViewModel(
             while (true) {
                 val now = clock.now()
                 _now.value = now
-                val current = WeekLogic.weekStart(now)
+                val current = WeekLogic.weekStart(
+                    now,
+                    mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday,
+                )
                 if (current != _currentWeek.value) {
                     _currentWeek.value = current
                 }

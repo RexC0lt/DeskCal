@@ -321,6 +321,13 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 )
             }
             item {
+                SwitchRow(
+                    title = "Week starts on Monday",
+                    checked = settings.weekStartMonday,
+                    onCheckedChange = { save { copy(weekStartMonday = it) } },
+                )
+            }
+            item {
                 Column {
                     listOf("days" to "Day cards", "agenda" to "Agenda list").forEach { (mode, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {

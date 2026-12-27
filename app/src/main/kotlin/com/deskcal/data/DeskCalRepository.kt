@@ -91,8 +91,8 @@ class DeskCalRepository(
             }
             _syncStatus.value = SyncStatus.Syncing
             val now = clock.now()
-            val anchor = anchorWeek ?: WeekLogic.weekStart(now)
-            val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor), -1)
+            val anchor = anchorWeek ?: WeekLogic.weekStart(now, mondayFirst = s.weekStartMonday)
+            val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor, mondayFirst = s.weekStartMonday), -1)
             val rangeEnd = maxOf(now, anchor) + s.lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
             val client = clientFactory(s)
             val colors = db.calendarDao().getAll().associate { it.path to it.color }

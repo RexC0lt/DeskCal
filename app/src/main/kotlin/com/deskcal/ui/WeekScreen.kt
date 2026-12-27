@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -87,6 +89,7 @@ import com.deskcal.week.buildDays
 import com.deskcal.week.filterVisibleDays
 import com.deskcal.week.nowNext
 import com.deskcal.week.OccurrenceLike
+import com.deskcal.week.searchOccurrences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -108,6 +111,8 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 
     var selectedEvent by remember { mutableStateOf<EventUi?>(null) }
+    var searchVisible by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var shift by remember { mutableStateOf(IntOffset(0, 0)) }
     LaunchedEffect(state.settings.burnInProtection) {
         if (state.settings.burnInProtection) {
@@ -130,11 +135,20 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     .clip(RoundedCornerShape(8.dp)),
                 title = {
                     Text(
-                        text = TimeFormat.weekLabel(state.displayedWeekStart),
+                        text = TimeFormat.weekLabel(
+                            state.displayedWeekStart,
+                            mondayFirst = state.settings.weekStartMonday,
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                     )
                 },
                 actions = {
+                    IconButton(
+                        onClick = { searchVisible = !searchVisible },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
+                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                    }
                     IconButton(
                         onClick = { viewModel.refresh() },
                         modifier = Modifier.clip(RoundedCornerShape(3.dp)),
@@ -163,6 +177,17 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                 .offset { shift },
         ) {
             Column(Modifier.fillMaxSize()) {
+                if (searchVisible) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = { Text("Search events") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 4.dp),
+                    )
+                }
                 NowNextBar(state = state)
                 Box(Modifier.weight(1f)) {
                     val pullRefreshState = rememberPullRefreshState(
@@ -184,6 +209,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                                     weekStart = weekStart,
                                     state = state,
                                     onEventClick = { selectedEvent = it },
+                                    searchQuery = searchQuery,
                                 )
                             }
                         }
@@ -288,9 +314,17 @@ private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () ->
 }
 
 @Composable
-private fun WeekPage(weekStart: Long, state: WeekUiState, onEventClick: (EventUi) -> Unit) {
-    val days = remember(weekStart, state.occurrences, state.now) {
-        buildDays(weekStart, state.occurrences, state.now)
+private fun WeekPage(
+    weekStart: Long,
+    state: WeekUiState,
+    onEventClick: (EventUi) -> Unit,
+    searchQuery: String = "",
+) {
+    val filtered = remember(state.occurrences, searchQuery) {
+        searchOccurrences(state.occurrences, searchQuery)
+    }
+    val days = remember(weekStart, filtered, state.now) {
+        buildDays(weekStart, filtered, state.now)
     }
     val visibleDays = filterVisibleDays(
         days = days,

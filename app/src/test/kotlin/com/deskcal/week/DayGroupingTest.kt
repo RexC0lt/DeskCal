@@ -121,6 +121,20 @@ class DayGroupingTest {
     }
 
     @Test
+    fun searchOccurrencesMatchesTitleLocationAndDescriptionCaseInsensitively() {
+        val now = millis(2024, 6, 12, 12, 0)
+        val a = OccurrenceLike("a", "Team Standup", "Room 4", "weekly sync", now, now + 3_600_000, false, null)
+        val b = OccurrenceLike("b", "Dentist", "", "", now, now + 3_600_000, false, null)
+        val all = listOf(a, b)
+        assertEquals(2, searchOccurrences(all, "").size)
+        assertEquals(listOf("a"), searchOccurrences(all, "standup").map { it.uid })
+        assertEquals(listOf("a"), searchOccurrences(all, "ROOM").map { it.uid })
+        assertEquals(listOf("a"), searchOccurrences(all, "weekly").map { it.uid })
+        assertEquals(0, searchOccurrences(all, "dent").size - 1)
+        assertEquals(listOf("b"), searchOccurrences(all, "dent").map { it.uid })
+    }
+
+    @Test
     fun buildAgendaFlattensDaysAndSortsByStart() {
         val now = millis(2024, 6, 12, 12, 0)
         val ws = WeekLogic.weekStart(now, tz = tz)

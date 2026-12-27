@@ -64,6 +64,16 @@ fun buildDays(
     }
 }
 
+fun searchOccurrences(occurrences: List<OccurrenceLike>, query: String): List<OccurrenceLike> {
+    val q = query.trim()
+    if (q.isEmpty()) return occurrences
+    return occurrences.filter {
+        it.title.contains(q, ignoreCase = true) ||
+            it.location.contains(q, ignoreCase = true) ||
+            it.description.contains(q, ignoreCase = true)
+    }
+}
+
 data class NowNext(
     val current: OccurrenceLike?,
     val next: OccurrenceLike?,
