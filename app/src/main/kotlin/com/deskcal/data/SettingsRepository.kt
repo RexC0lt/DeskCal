@@ -52,6 +52,9 @@ class SettingsRepository(context: Context) {
         textScale = prefs.getFloat(KEY_TEXT_SCALE, 1.0f),
         hidePastEvents = prefs.getBoolean(KEY_HIDE_PAST, false),
         darkTheme = prefs.getBoolean(KEY_DARK_THEME, false),
+        showWeather = prefs.getBoolean(KEY_SHOW_WEATHER, false),
+        weatherLatitude = prefs.getString(KEY_WEATHER_LAT, "52.52")?.toDoubleOrNull() ?: 52.52,
+        weatherLongitude = prefs.getString(KEY_WEATHER_LON, "13.405")?.toDoubleOrNull() ?: 13.405,
         nightModeEnabled = prefs.getBoolean(KEY_NIGHT_MODE, false),
         nightModeStartHour = prefs.getInt(KEY_NIGHT_START, 22),
         nightModeEndHour = prefs.getInt(KEY_NIGHT_END, 7),
@@ -76,6 +79,9 @@ class SettingsRepository(context: Context) {
             putFloat(KEY_TEXT_SCALE, next.textScale)
             putBoolean(KEY_HIDE_PAST, next.hidePastEvents)
             putBoolean(KEY_DARK_THEME, next.darkTheme)
+            putBoolean(KEY_SHOW_WEATHER, next.showWeather)
+            putString(KEY_WEATHER_LAT, next.weatherLatitude.toString())
+            putString(KEY_WEATHER_LON, next.weatherLongitude.toString())
             putBoolean(KEY_NIGHT_MODE, next.nightModeEnabled)
             putInt(KEY_NIGHT_START, next.nightModeStartHour)
             putInt(KEY_NIGHT_END, next.nightModeEndHour)
@@ -111,6 +117,9 @@ class SettingsRepository(context: Context) {
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_HIDE_PAST = "hide_past_events"
         private const val KEY_DARK_THEME = "dark_theme"
+        private const val KEY_SHOW_WEATHER = "show_weather"
+        private const val KEY_WEATHER_LAT = "weather_latitude"
+        private const val KEY_WEATHER_LON = "weather_longitude"
         private const val KEY_NIGHT_MODE = "night_mode_enabled"
         private const val KEY_NIGHT_START = "night_mode_start_hour"
         private const val KEY_NIGHT_END = "night_mode_end_hour"

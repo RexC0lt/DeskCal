@@ -78,6 +78,7 @@ import com.deskcal.week.DayUi
 import com.deskcal.week.EventUi
 import com.deskcal.week.TimeFormat
 import com.deskcal.week.WeekLogic
+import com.deskcal.weather.WeatherInfo
 import com.deskcal.week.buildDays
 import com.deskcal.week.filterVisibleDays
 import com.deskcal.week.nowNext
@@ -89,6 +90,7 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val weather by viewModel.weather.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
     LaunchedEffect(Unit) {
@@ -195,6 +197,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(),
                 state = state,
+                weather = weather,
             )
         }
     }
@@ -381,7 +384,7 @@ private fun EventRow(event: EventUi, hour24: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState) {
+private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weather: WeatherInfo? = null) {
     val s = state.settings
     val nextSync = if (s.lastSyncAt > 0) {
         s.lastSyncAt + s.refreshIntervalMinutes * 60_000L
@@ -403,6 +406,18 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState) {
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            weather?.let {
+                Text(
+                    text = it.summary(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DeskCalPrimaryLight,
+                )
+                Text(
+                    text = "  ·  ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DeskCalInkInverseMuted,
+                )
+            }
             Text(
                 text = TimeFormat.statusDate(state.now),
                 style = MaterialTheme.typography.labelSmall,

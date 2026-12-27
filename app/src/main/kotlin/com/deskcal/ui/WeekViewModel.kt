@@ -8,12 +8,16 @@ import com.deskcal.data.Settings
 import com.deskcal.data.SettingsRepository
 import com.deskcal.data.SyncStatus
 import com.deskcal.util.Clock
+import com.deskcal.weather.WeatherFetcher
+import com.deskcal.weather.WeatherInfo
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.WeekLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -40,6 +44,10 @@ class WeekViewModel(
     private val _displayedWeek = MutableStateFlow(WeekLogic.weekStart(clock.now()))
     private val _currentWeek = MutableStateFlow(WeekLogic.weekStart(clock.now()))
     private val _now = MutableStateFlow(clock.now())
+    private val _weather = MutableStateFlow<WeatherInfo?>(null)
+    private val weatherFetcher = WeatherFetcher()
+
+    val weather: StateFlow<WeatherInfo?> = _weather.asStateFlow()
 
     val uiState: StateFlow<WeekUiState> =
         combine(
@@ -88,6 +96,15 @@ class WeekViewModel(
                     _currentWeek.value = current
                 }
                 delay(TICK_MS)
+            }
+        }
+        viewModelScope.launch {
+            settingsRepo.settingsFlow.collectLatest { s ->
+                _weather.value = if (s.showWeather) {
+                    weatherFetcher.fetch(s.weatherLatitude, s.weatherLongitude)
+                } else {
+                    null
+                }
             }
         }
     }

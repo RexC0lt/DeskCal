@@ -334,6 +334,45 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 )
             }
 
+            item { SectionTitle("Weather") }
+            item {
+                SwitchRow(
+                    title = "Show weather in the status line",
+                    checked = settings.showWeather,
+                    onCheckedChange = { save { copy(showWeather = it) } },
+                )
+            }
+            if (settings.showWeather) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = settings.weatherLatitude.toString(),
+                            onValueChange = { v ->
+                                v.toDoubleOrNull()?.coerceIn(-90.0, 90.0)
+                                    ?.let { save { copy(weatherLatitude = it) } }
+                            },
+                            label = { Text("Latitude") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(0.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = settings.weatherLongitude.toString(),
+                            onValueChange = { v ->
+                                v.toDoubleOrNull()?.coerceIn(-180.0, 180.0)
+                                    ?.let { save { copy(weatherLongitude = it) } }
+                            },
+                            label = { Text("Longitude") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(0.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
             item { SectionTitle("Refresh") }
             item {
                 Column {
