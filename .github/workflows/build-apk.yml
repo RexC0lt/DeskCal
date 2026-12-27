@@ -64,13 +64,21 @@ jobs:
             app/build/reports/tests/testDebugUnitTest/
 
       - name: Decode release keystore from repository secrets
-        if: ${{ secrets.DESKCAL_KEYSTORE_B64 != '' }}
+        env:
+          DESKCAL_KEYSTORE_B64: ${{ secrets.DESKCAL_KEYSTORE_B64 }}
+          DESKCAL_KEYSTORE_PASSWORD: ${{ secrets.DESKCAL_KEYSTORE_PASSWORD }}
+          DESKCAL_KEY_ALIAS: ${{ secrets.DESKCAL_KEY_ALIAS }}
+          DESKCAL_KEY_PASSWORD: ${{ secrets.DESKCAL_KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.DESKCAL_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/radidroid-release.p12"
+          if [ -z "$DESKCAL_KEYSTORE_B64" ]; then
+            echo "No DESKCAL_KEYSTORE_B64 secret configured; skipping keystore decode"
+            exit 0
+          fi
+          echo "$DESKCAL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/radidroid-release.p12"
           echo "DESKCAL_KEYSTORE_PATH=$RUNNER_TEMP/radidroid-release.p12" >> "$GITHUB_ENV"
-          echo "DESKCAL_KEYSTORE_PASSWORD=${{ secrets.DESKCAL_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "DESKCAL_KEY_ALIAS=${{ secrets.DESKCAL_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "DESKCAL_KEY_PASSWORD=${{ secrets.DESKCAL_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEYSTORE_PASSWORD=$DESKCAL_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEY_ALIAS=$DESKCAL_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEY_PASSWORD=$DESKCAL_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |
