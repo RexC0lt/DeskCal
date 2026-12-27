@@ -1,0 +1,63 @@
+package com.deskcal.ical
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+class IcsWriterTest {
+
+    private val tz = TimeZone.getTimeZone("Europe/Berlin")
+
+    private fun millis(y: Int, m: Int, d: Int, h: Int, min: Int = 0): Long {
+        val cal = Calendar.getInstance(tz)
+        cal.clear()
+        cal.set(y, m - 1, d, h, min, 0)
+        return cal.timeInMillis
+    }
+
+    @Test
+    fun escapesSpecialCharacters() {
+        assertEquals("a\\,b\\;c\\\\d\\ne", IcsWriter.escapeText("a,b;c\\d\ne"))
+    }
+
+    @Test
+    fun buildsTimedEventInUtc() {
+        val start = millis(2024, 6, 12, 9, 0)
+        val end = millis(2024, 6, 12, 10, 30)
+        val ics = IcsWriter.buildEvent("uid-1", "Standup", "", "Room 4", start, end, allDay = false, nowMillis = 0L)
+        assertTrue(ics.contains("UID:uid-1"))
+        // 09:00 Berlin (CEST, UTC+2) == 07:00Z
+        assertTrue(ics.contains("DTSTART:20240612T070000Z"))
+        assertTrue(ics.contains("DTEND:20240612T083000Z"))
+        assertTrue(ics.contains("SUMMARY:Standup"))
+        assertTrue(ics.contains("LOCATION:Room 4"))
+        assertTrue(ics.contains("DTSTAMP:19700101T000000Z"))
+    }
+
+    @Test
+    fun buildsAllDayEventWithExclusiveEndDate() {
+        val start = millis(2024, 6, 12, 0, 0)
+        val end = millis(2024, 6, 13, 0, 0)
+        val ics = IcsWriter.buildEvent("uid-2", "Conference", "", "", start, end, allDay = true)
+        assertTrue(ics.contains("DTSTART;VALUE=DATE:20240612"))
+        assertTrue(ics.contains("DTEND;VALUE=DATE:20240613"))
+    }
+
+    @Test
+    fun writtenEventRoundTripsThroughParser() {
+        val start = millis(2024, 6, 12, 9, 0)
+        val end = millis(2024, 6, 12, 10, 0)
+        val ics = IcsWriter.buildEvent(
+            "uid-3", "Planning, Q3; review", "line1\nline2", "Room 4", start, end, allDay = false,
+        )
+        val parsed = IcsParser.parseCalendar(ics, tz).single()
+        assertEquals("uid-3", parsed.uid)
+        assertEquals("Planning, Q3; review", parsed.title)
+        assertEquals("line1\nline2", parsed.description)
+        assertEquals("Room 4", parsed.location)
+        assertEquals(start, parsed.startMillis)
+        assertEquals(end, parsed.endMillis)
+    }
+}

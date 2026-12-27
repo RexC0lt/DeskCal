@@ -47,6 +47,14 @@ object TimeFormat {
         return "$startStr – ${fullFmt.format(Date(end))} · W$weekNo"
     }
 
+    fun parseHourMinute(text: String): Int? {
+        val parts = text.trim().split(":")
+        if (parts.size != 2) return null
+        val h = parts[0].toIntOrNull() ?: return null
+        val m = parts[1].toIntOrNull() ?: return null
+        return if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+
     fun statusDate(millis: Long, tz: TimeZone = TimeZone.getDefault()): String =
         SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.getDefault()).apply { timeZone = tz }
             .format(Date(millis))

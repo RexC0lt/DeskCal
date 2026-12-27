@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.deskcal.data.DeskCalRepository
 import com.deskcal.data.Settings
 import com.deskcal.data.SettingsRepository
+import com.deskcal.caldav.CalDavException
 import com.deskcal.data.SyncStatus
 import com.deskcal.util.Clock
 import com.deskcal.weather.WeatherFetcher
@@ -122,6 +123,54 @@ class WeekViewModel(
 
     fun refresh() {
         viewModelScope.launch { repository.syncNow(_displayedWeek.value) }
+    }
+
+    private val _actionError = MutableStateFlow<String?>(null)
+    val actionError: StateFlow<String?> = _actionError.asStateFlow()
+
+    fun saveNewEvent(
+        title: String,
+        description: String,
+        location: String,
+        startMillis: Long,
+        endMillis: Long,
+        allDay: Boolean,
+    ) {
+        viewModelScope.launch {
+            _actionError.value = null
+            val r = repository.createEvent(title, description, location, startMillis, endMillis, allDay)
+            _actionError.value = r.exceptionOrNull()?.let { CalDavException.describe(it) }
+            if (r.isSuccess) refresh()
+        }
+    }
+
+    fun updateExistingEvent(
+        uid: String,
+        calendarPath: String,
+        title: String,
+        description: String,
+        location: String,
+        startMillis: Long,
+        endMillis: Long,
+        allDay: Boolean,
+    ) {
+        viewModelScope.launch {
+            _actionError.value = null
+            val r = repository.updateEvent(
+                uid, calendarPath, title, description, location, startMillis, endMillis, allDay,
+            )
+            _actionError.value = r.exceptionOrNull()?.let { CalDavException.describe(it) }
+            if (r.isSuccess) refresh()
+        }
+    }
+
+    fun deleteExistingEvent(uid: String, calendarPath: String) {
+        viewModelScope.launch {
+            _actionError.value = null
+            val r = repository.deleteEvent(uid, calendarPath)
+            _actionError.value = r.exceptionOrNull()?.let { CalDavException.describe(it) }
+            if (r.isSuccess) refresh()
+        }
     }
 
     private data class Quint(

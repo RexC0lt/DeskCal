@@ -8,6 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -134,6 +135,51 @@ class CalDavClient private constructor(
         }
     }
 
+    suspend fun getEvent(calendarUrl: HttpUrl, uid: String): String? {
+        val (code, _, text) = davRequest(eventUrl(calendarUrl, uid), "GET", null)
+        return if (code == 200) text else null
+    }
+
+    suspend fun putEvent(calendarUrl: HttpUrl, uid: String, ics: String, create: Boolean) {
+        val url = eventUrl(calendarUrl, uid)
+        val body = ics.toRequestBody(CALENDAR_MEDIA_TYPE)
+        val headers = if (create) mapOf("If-None-Match" to "*") else emptyMap()
+        val (code, _, _) = davRequest(url, "PUT", body, headers)
+        if (code !in listOf(200, 201, 204)) throw httpError(code, url)
+    }
+
+    suspend fun deleteEvent(calendarUrl: HttpUrl, uid: String) {
+        val url = eventUrl(calendarUrl, uid)
+        val (code, _, _) = davRequest(url, "DELETE", null)
+        if (code !in listOf(200, 204)) throw httpError(code, url)
+    }
+
+    private fun eventUrl(calendarUrl: HttpUrl, uid: String): HttpUrl =
+        calendarUrl.newBuilder().addPathSegment("$uid.ics").build()
+
+    private suspend fun davRequest(
+        url: HttpUrl,
+        method: String,
+        body: RequestBody?,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): Triple<Int, String?, String> = withContext(Dispatchers.IO) {
+        var currentUrl = url
+        var redirects = 0
+        while (true) {
+            val builder = newRequest(currentUrl).method(method, body)
+            for ((k, v) in extraHeaders) builder.header(k, v)
+            val (code, location, text) = executeRaw(builder.build())
+            if (code in 300..399 && redirects < MAX_REDIRECTS) {
+                val target = location?.let { currentUrl.resolve(it) }
+                    ?: throw CalDavException.HttpError(code, "Redirect without valid location (HTTP $code)")
+                currentUrl = target
+                redirects++
+                continue
+            }
+            return@withContext Triple(code, location, text)
+        }
+    }
+
     private suspend fun propfind(url: HttpUrl, depth: Int): org.w3c.dom.Document =
         withContext(Dispatchers.IO) {
             var currentUrl = url
@@ -189,6 +235,7 @@ class CalDavClient private constructor(
 
     companion object {
         private val XML_MEDIA_TYPE = "application/xml; charset=utf-8".toMediaType()
+        private val CALENDAR_MEDIA_TYPE = "text/calendar; charset=utf-8".toMediaType()
         private const val MAX_REDIRECTS = 5
 
         fun create(

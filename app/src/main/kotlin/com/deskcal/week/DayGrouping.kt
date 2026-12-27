@@ -11,6 +11,7 @@ data class OccurrenceLike(
     val endMillis: Long,
     val allDay: Boolean,
     val calendarColor: String?,
+    val calendarPath: String = "",
 )
 
 data class EventUi(
@@ -23,6 +24,7 @@ data class EventUi(
     val allDay: Boolean,
     val isPast: Boolean,
     val calendarColor: String?,
+    val calendarPath: String = "",
 )
 
 data class DayUi(
@@ -54,6 +56,7 @@ fun buildDays(
                     allDay = o.allDay,
                     isPast = o.endMillis <= now,
                     calendarColor = o.calendarColor,
+                    calendarPath = o.calendarPath,
                 )
             }
         DayUi(

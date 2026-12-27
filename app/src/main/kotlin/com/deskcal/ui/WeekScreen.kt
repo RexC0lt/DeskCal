@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -41,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,6 +100,7 @@ import kotlinx.coroutines.flow.collectLatest
 fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weather by viewModel.weather.collectAsStateWithLifecycle()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
     LaunchedEffect(Unit) {
@@ -111,6 +114,8 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     }
 
     var selectedEvent by remember { mutableStateOf<EventUi?>(null) }
+    var showNewEvent by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<EventUi?>(null) }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var shift by remember { mutableStateOf(IntOffset(0, 0)) }
@@ -143,6 +148,12 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     )
                 },
                 actions = {
+                    IconButton(
+                        onClick = { showNewEvent = true },
+                        modifier = Modifier.clip(RoundedCornerShape(3.dp)),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "New event")
+                    }
                     IconButton(
                         onClick = { searchVisible = !searchVisible },
                         modifier = Modifier.clip(RoundedCornerShape(3.dp)),
@@ -235,6 +246,42 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             event = ev,
             hour24 = state.settings.timeFormat24h,
             onDismiss = { selectedEvent = null },
+            onEdit = {
+                selectedEvent = null
+                editingEvent = ev
+            },
+            onDelete = {
+                selectedEvent = null
+                viewModel.deleteExistingEvent(ev.uid, ev.calendarPath)
+            },
+        )
+    }
+    if (showNewEvent) {
+        EventFormDialog(
+            title = "New event",
+            initial = null,
+            now = state.now,
+            error = actionError,
+            onDismiss = { showNewEvent = false },
+            onSave = { title, description, location, start, end, allDay ->
+                showNewEvent = false
+                viewModel.saveNewEvent(title, description, location, start, end, allDay)
+            },
+        )
+    }
+    editingEvent?.let { ev ->
+        EventFormDialog(
+            title = "Edit event",
+            initial = ev,
+            now = state.now,
+            error = actionError,
+            onDismiss = { editingEvent = null },
+            onSave = { title, description, location, start, end, allDay ->
+                editingEvent = null
+                viewModel.updateExistingEvent(
+                    ev.uid, ev.calendarPath, title, description, location, start, end, allDay,
+                )
+            },
         )
     }
 }
@@ -284,7 +331,13 @@ private fun NowNextItem(label: String, event: OccurrenceLike, detail: String, co
 }
 
 @Composable
-private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () -> Unit) {
+private fun EventDetailsDialog(
+    event: EventUi,
+    hour24: Boolean,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = event.title, style = MaterialTheme.typography.titleLarge) },
@@ -308,7 +361,118 @@ private fun EventDetailsDialog(event: EventUi, hour24: Boolean, onDismiss: () ->
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onEdit) { Text("Edit") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDelete) { Text("Delete") }
+        },
+    )
+}
+
+@Composable
+private fun EventFormDialog(
+    title: String,
+    initial: EventUi?,
+    now: Long,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (title: String, description: String, location: String, start: Long, end: Long, allDay: Boolean) -> Unit,
+) {
+    var titleText by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+    var locationText by remember(initial) { mutableStateOf(initial?.location.orEmpty()) }
+    var descriptionText by remember(initial) { mutableStateOf(initial?.description.orEmpty()) }
+    var allDay by remember(initial) { mutableStateOf(initial?.allDay ?: false) }
+    val defaultStart = remember(now) { TimeFormat.time(if (initial != null) initial.startMillis else now, true) }
+    val defaultEnd = remember(now) {
+        TimeFormat.time(if (initial != null) initial.endMillis else now + 3_600_000L, true)
+    }
+    var startText by remember(initial) { mutableStateOf(defaultStart) }
+    var endText by remember(initial) { mutableStateOf(defaultEnd) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = titleText,
+                    onValueChange = { titleText = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = locationText,
+                    onValueChange = { locationText = it },
+                    label = { Text("Location") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = descriptionText,
+                    onValueChange = { descriptionText = it },
+                    label = { Text("Description") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = allDay, onCheckedChange = { allDay = it })
+                    Spacer(Modifier.width(12.dp))
+                    Text("All day", style = MaterialTheme.typography.bodyLarge)
+                }
+                if (!allDay) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = startText,
+                            onValueChange = { startText = it },
+                            label = { Text("Start (HH:mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = endText,
+                            onValueChange = { endText = it },
+                            label = { Text("End (HH:mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                val err = localError ?: error
+                if (err != null) {
+                    Text(
+                        text = err,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val baseDay = WeekLogic.dayStart(if (initial != null) initial.startMillis else now)
+                val start: Long
+                val end: Long
+                if (allDay) {
+                    start = baseDay
+                    end = WeekLogic.addDays(baseDay, 1)
+                } else {
+                    val s = TimeFormat.parseHourMinute(startText)
+                    val e = TimeFormat.parseHourMinute(endText)
+                    if (s == null || e == null || e <= s) {
+                        localError = "Enter valid times (HH:mm), end after start"
+                        return@TextButton
+                    }
+                    start = baseDay + s * 60_000L
+                    end = baseDay + e * 60_000L
+                }
+                onSave(titleText.trim(), descriptionText.trim(), locationText.trim(), start, end, allDay)
+            }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }

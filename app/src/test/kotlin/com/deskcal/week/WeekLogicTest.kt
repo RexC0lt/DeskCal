@@ -38,6 +38,15 @@ class WeekLogicTest {
     }
 
     @Test
+    fun parseHourMinuteValidatesInput() {
+        assertEquals(9 * 60 + 5, TimeFormat.parseHourMinute("09:05"))
+        assertEquals(23 * 60 + 59, TimeFormat.parseHourMinute("23:59"))
+        assertEquals(null, TimeFormat.parseHourMinute("24:00"))
+        assertEquals(null, TimeFormat.parseHourMinute("9"))
+        assertEquals(null, TimeFormat.parseHourMinute("ab:cd"))
+    }
+
+    @Test
     fun weekStart_sundayFirst() {
         // 2024-06-09 is a Sunday; with Sunday-first weeks it starts the week.
         assertEquals(

@@ -7,7 +7,9 @@ import com.deskcal.data.db.AppDatabase
 import com.deskcal.data.db.CalendarEntity
 import com.deskcal.data.db.OccurrenceEntity
 import com.deskcal.ical.IcsParser
+import com.deskcal.ical.IcsWriter
 import com.deskcal.ical.RecurrenceExpander
+import okhttp3.HttpUrl
 import com.deskcal.util.Clock
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.WeekLogic
@@ -49,6 +51,7 @@ class DeskCalRepository(
                     endMillis = it.endMillis,
                     allDay = it.allDay,
                     calendarColor = it.calendarColor,
+                    calendarPath = it.calendarPath,
                 )
             }
         }
@@ -142,5 +145,52 @@ class DeskCalRepository(
         } finally {
             syncMutex.unlock()
         }
+    }
+
+    private fun calendarUrlFor(path: String?): HttpUrl {
+        val s = settings.settingsFlow.value
+        val effective = path?.takeIf { it.isNotBlank() } ?: s.selectedCalendars.firstOrNull()
+        ?: throw CalDavException.HttpError(0, "No calendar selected")
+        val client = clientFactory(s)
+        return client.resolve(effective) ?: throw CalDavException.HttpError(0, "Invalid calendar path: $effective")
+    }
+
+    suspend fun createEvent(
+        title: String,
+        description: String,
+        location: String,
+        startMillis: Long,
+        endMillis: Long,
+        allDay: Boolean,
+    ): Result<Unit> = runCatching {
+        val uid = IcsWriter.newUid()
+        val ics = IcsWriter.buildEvent(
+            uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
+        )
+        clientFactory(settings.settingsFlow.value).putEvent(calendarUrlFor(null), uid, ics, create = true)
+        syncNow()
+    }
+
+    suspend fun updateEvent(
+        uid: String,
+        calendarPath: String,
+        title: String,
+        description: String,
+        location: String,
+        startMillis: Long,
+        endMillis: Long,
+        allDay: Boolean,
+    ): Result<Unit> = runCatching {
+        val url = calendarUrlFor(calendarPath)
+        val ics = IcsWriter.buildEvent(
+            uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
+        )
+        clientFactory(settings.settingsFlow.value).putEvent(url, uid, ics, create = false)
+        syncNow()
+    }
+
+    suspend fun deleteEvent(uid: String, calendarPath: String): Result<Unit> = runCatching {
+        clientFactory(settings.settingsFlow.value).deleteEvent(calendarUrlFor(calendarPath), uid)
+        syncNow()
     }
 }
