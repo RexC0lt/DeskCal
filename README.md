@@ -1,9 +1,12 @@
-# DeskCal
+# Radicale Calendar
 
-DeskCal turns an old Android phone into an **always-on desk calendar**. The phone stands on a
-stand, stays plugged in, and continuously shows the current week, synced directly from a
-self-hosted [Radicale](https://radicale.org/) CalDAV server over the local network. No third-party
-sync app (DAVx5 etc.) is required — the CalDAV client is built in.
+Radicale Calendar is a **full Android calendar app** that syncs directly with a self-hosted
+[Radicale](https://radicale.org/) CalDAV server over the local network — no third-party sync app
+(DAVx5 etc.) required, the CalDAV client (discovery, sync, and read/write) is built in. It can
+also run on an old phone as an **always-on desk display** (see "Desk behaviour" below).
+
+The package name and `applicationId` remain `com.deskcal` on purpose, so existing sideloaded
+installs update in place.
 
 ## Features
 
@@ -24,9 +27,14 @@ sync app (DAVx5 etc.) is required — the CalDAV client is built in.
 - **Refresh**: on launch, every 5/15/30/60 minutes (configurable), pull-to-refresh, and an
   immediate retry when connectivity returns. One periodic sync (in-app coroutine loop plus a
   WorkManager backstop) — no aggressive polling.
-- **Always-on desk behaviour**: screen stays on while the app is visible (`FLAG_KEEP_SCREEN_ON`),
-  night mode dims the screen between configurable hours, optional launch-on-boot, and a subtle
-  1–2 px content shift every 60 s to guard against OLED burn-in (toggleable).
+- **Read/write**: create, edit and delete events directly on the server (CalDAV `PUT`/`DELETE`),
+  then re-sync.
+- **Search** across all cached events, configurable week start (Mon/Sun), week number in the
+  header.
+- **Optional always-on desk mode**: screen stays on while the app is visible
+  (`FLAG_KEEP_SCREEN_ON`), night mode dims the screen between configurable hours, optional
+  launch-on-boot, and a subtle 1–2 px content shift every 60 s to guard against OLED burn-in
+  (all toggleable).
 - **First-run wizard**: server URL, username, password, self-signed-certificate toggle, then a
   calendar picker. Every step is validated against the live server with clear error messages
   (unreachable host, TLS failure, wrong credentials).
@@ -72,7 +80,7 @@ usage works on API 24–25.
 
 2. Create a user (`htpasswd -B -c /etc/radicale/users alice`) and a calendar. Radicale creates a
    calendar collection per user at `/<username>/<calendar-name>/`, e.g. `alice/personal/`.
-3. In the DeskCal first-run wizard enter the **base URL** of the server, for example
+3. In the Radicale Calendar first-run wizard enter the **base URL** of the server, for example
    `http://192.168.1.50:5232` (plain HTTP on the LAN) or `https://calendar.example.lan`.
    The app appends `/.well-known/caldav` itself, follows Radicale's redirect to the principal,
    reads the calendar-home-set and lists the calendars for you to pick.
@@ -95,7 +103,7 @@ usage works on API 24–25.
    Alternatively copy `app-debug.apk` to the phone (USB file transfer, SD card, or a LAN share)
    and tap it in a file manager to install; allow "Install unknown apps" for that source when
    prompted.
-4. Open **DeskCal** and complete the setup wizard. The week view opens directly afterwards.
+4. Open **Radicale Calendar** and complete the setup wizard. The week view opens directly afterwards.
 5. To keep the screen on while charging, leave the app open on the stand. Optionally enable
    "Launch on boot" in settings so the app starts after a reboot (on Android 10+ the system may
    block background activity starts on some devices; on Android 8 it works directly).
@@ -188,8 +196,8 @@ also fetches data for the weeks you look at.
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
    gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk \
-     --title "DeskCal v1.0.0" \
-     --notes "Always-on desk calendar synced from Radicale. See the README for sideload instructions."
+     --title "Radicale Calendar v1.0.0" \
+     --notes "Full Android calendar synced from your self-hosted Radicale server. See the README for sideload instructions."
    ```
    You can also create the release in the GitHub web UI: **Releases → Draft a new release →
    choose/create the tag → drag the APK onto the page → Publish release**.
