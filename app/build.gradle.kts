@@ -26,8 +26,8 @@ android {
         applicationId = "com.deskcal"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.8"
+        versionCode = 5
+        versionName = "2.0"
     }
 
     signingConfigs {
@@ -35,6 +35,11 @@ android {
         if (!storePath.isNullOrBlank()) {
             create("release") {
                 storeFile = file(storePath)
+                storeType = if (storePath.endsWith(".jks") || storePath.endsWith(".keystore")) {
+                    "JKS"
+                } else {
+                    "PKCS12"
+                }
                 storePassword = keystoreSetting("DESKCAL_KEYSTORE_PASSWORD")
                 keyAlias = keystoreSetting("DESKCAL_KEY_ALIAS")
                 keyPassword = keystoreSetting("DESKCAL_KEY_PASSWORD")
@@ -44,8 +49,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Signing (not minification) is what makes the APK updatable; keep R8 off
+            // so ical4j/Room/WorkManager cannot be broken by shrinking.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }

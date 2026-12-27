@@ -208,11 +208,32 @@ also fetches data for the weeks you look at.
 ### Automated builds (GitHub Actions)
 
 `.github/workflows/build-apk.yml` runs on every push of a `v*` tag (and on manual dispatch
-from the **Actions** tab). It runs the unit tests, builds the debug APK
-(`app/build/outputs/apk/debug/app-debug.apk`), stores it as a downloadable workflow artifact,
-and on tag pushes creates/updates the GitHub release with the APK attached. To ship signed
-release APKs from CI instead, add the keystore as a base64 repository secret plus the
-`DESKCAL_KEYSTORE_*` passwords as secrets, and switch the workflow to `assembleRelease`.
+from the **Actions** tab). It runs the unit tests, builds the APK, stores it as a downloadable
+workflow artifact, and on tag pushes creates/updates the GitHub release with the APK
+attached as `RadiDroid-<version>.apk` (e.g. `RadiDroid-2.0.apk`).
+
+**Tag builds are signed with a stable release key, so the APK updates in place over previous
+installs.** The key lives in repository secrets (never in git — the repo is public), under
+**Settings → Secrets and variables → Actions**:
+
+| Secret | Content |
+| --- | --- |
+| `DESKCAL_KEYSTORE_B64` | `base64 -w0 radidroid-release.p12` (the PKCS12 keystore) |
+| `DESKCAL_KEYSTORE_PASSWORD` | keystore password |
+| `DESKCAL_KEY_ALIAS` | key alias, e.g. `radidroid` |
+| `DESKCAL_KEY_PASSWORD` | key password |
+
+Create the keystore once on any machine with a JDK:
+
+```bash
+keytool -genkeypair -v -keystore radidroid-release.p12 -storetype PKCS12 \
+  -alias radidroid -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=RadiDroid"
+base64 -w0 radidroid-release.p12   # -> DESKCAL_KEYSTORE_B64
+```
+
+Keep a backup of the keystore: losing it means no more updatable releases. Without the
+secrets, tag builds fail (instead of shipping a debug APK whose signature changes every run
+and cannot update an installed app); manual runs on a branch still build the debug APK.
 
 ## License
 

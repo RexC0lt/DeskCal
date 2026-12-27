@@ -63,24 +63,52 @@ jobs:
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Decode release keystore from repository secrets
+        if: ${{ secrets.DESKCAL_KEYSTORE_B64 != '' }}
+        run: |
+          echo "${{ secrets.DESKCAL_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/radidroid-release.p12"
+          echo "DESKCAL_KEYSTORE_PATH=$RUNNER_TEMP/radidroid-release.p12" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEYSTORE_PASSWORD=${{ secrets.DESKCAL_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEY_ALIAS=${{ secrets.DESKCAL_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "DESKCAL_KEY_PASSWORD=${{ secrets.DESKCAL_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          if [ -n "${DESKCAL_KEYSTORE_PATH:-}" ]; then
+            ./gradlew assembleRelease
+            echo "APK_PATH=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+          else
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "::error::Tag builds need the DESKCAL_KEYSTORE_B64 repository secret for stable release signing. Add the secrets (see README) and re-run; a debug APK would have an unstable signature and could not update an installed app."
+              exit 1
+            fi
+            ./gradlew assembleDebug
+            echo "APK_PATH=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          fi
+
+      - name: Name the APK after the app and version
+        run: |
+          TAG="${GITHUB_REF_NAME:-local}"
+          echo "APK_NAME=RadiDroid-${TAG#v}.apk" >> "$GITHUB_ENV"
+          cp "$APK_PATH" "$APK_NAME"
+          ls -la "$APK_NAME"
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: radidroid-apk
+          path: ${{ env.APK_NAME }}
 
       - name: Publish GitHub release with the APK (on tag push)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: DeskCal ${{ github.ref_name }}
+          name: RadiDroid ${{ github.ref_name }}
           body: |
-            Debug build of DeskCal ${{ github.ref_name }}, built automatically by GitHub Actions.
+            RadiDroid ${{ github.ref_name }} — built and signed by GitHub Actions
+            (stable release key, so the APK updates in place over previous releases).
 
-            Install on the phone: download `app-debug.apk`, allow "install unknown apps" for the
-            browser or file manager, or use `adb install app-debug.apk`.
+            Install on the phone: download the APK, allow "install unknown apps" for the
+            browser or file manager, or use `adb install ${{ env.APK_NAME }}`.
           generate_release_notes: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: ${{ env.APK_NAME }}
