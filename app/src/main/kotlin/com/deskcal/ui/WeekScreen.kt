@@ -205,7 +205,6 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             )
         }
     }
-}
 
     selectedEvent?.let { ev ->
         EventDetailsDialog(
