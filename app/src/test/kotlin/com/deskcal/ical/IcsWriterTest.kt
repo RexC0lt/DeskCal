@@ -40,7 +40,7 @@ class IcsWriterTest {
     fun buildsAllDayEventWithExclusiveEndDate() {
         val start = millis(2024, 6, 12, 0, 0)
         val end = millis(2024, 6, 13, 0, 0)
-        val ics = IcsWriter.buildEvent("uid-2", "Conference", "", "", start, end, allDay = true)
+        val ics = IcsWriter.buildEvent("uid-2", "Conference", "", "", start, end, allDay = true, tz = tz)
         assertTrue(ics.contains("DTSTART;VALUE=DATE:20240612"))
         assertTrue(ics.contains("DTEND;VALUE=DATE:20240613"))
     }
