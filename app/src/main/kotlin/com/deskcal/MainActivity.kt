@@ -1,5 +1,6 @@
 package com.deskcal
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -36,6 +37,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestNotificationPermissionIfNeeded()
+        container.reminderScheduler.scheduleNext()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
@@ -78,6 +81,15 @@ class MainActivity : ComponentActivity() {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+        }
+    }
+
     private fun applyNightMode() {
         val s = container.settings.settingsFlow.value
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -92,5 +104,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val NIGHT_BRIGHTNESS = 0.06f
         private const val NIGHT_CHECK_INTERVAL_MS = 30_000L
+        private const val REQ_NOTIFICATIONS = 1001
     }
 }

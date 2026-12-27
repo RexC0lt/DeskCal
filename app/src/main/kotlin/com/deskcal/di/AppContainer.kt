@@ -7,6 +7,7 @@ import com.deskcal.data.DeskCalRepository
 import com.deskcal.data.Settings
 import com.deskcal.data.SettingsRepository
 import com.deskcal.data.db.AppDatabase
+import com.deskcal.sync.ReminderScheduler
 import com.deskcal.sync.SyncScheduler
 import com.deskcal.ui.WeekViewModel
 import com.deskcal.util.Clock
@@ -35,6 +36,9 @@ class AppContainer(context: Context) {
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val syncScheduler: SyncScheduler = SyncScheduler(appScope, repository, settings)
+
+    val reminderScheduler: ReminderScheduler =
+        ReminderScheduler(appContext, db, settings, clock, appScope)
 
     fun weekViewModelFactory(): WeekViewModel.Factory = WeekViewModel.Factory(repository, settings, clock)
 }

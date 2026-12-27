@@ -386,6 +386,22 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 }
             }
 
+            item { SectionTitle("Reminders") }
+            item {
+                Column {
+                    listOf(0 to "Off", 5 to "5 min before", 15 to "15 min before", 30 to "30 min before", 60 to "60 min before")
+                        .forEach { (min, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = settings.reminderMinutesBefore == min,
+                                    onClick = { save { copy(reminderMinutesBefore = min) } },
+                                )
+                                Text(label)
+                            }
+                        }
+                }
+            }
+
             item { SectionTitle("Refresh") }
             item {
                 Column {

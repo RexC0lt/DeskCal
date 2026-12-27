@@ -27,6 +27,13 @@ interface OccurrenceDao {
 
     @Query("DELETE FROM occurrences WHERE calendarPath = :path")
     suspend fun deleteForCalendar(path: String)
+
+    @Query(
+        "SELECT * FROM occurrences " +
+            "WHERE startMillis > :now AND startMillis < :rangeEnd " +
+            "ORDER BY startMillis ASC"
+    )
+    suspend fun upcoming(now: Long, rangeEnd: Long): List<OccurrenceEntity>
 }
 
 @Dao

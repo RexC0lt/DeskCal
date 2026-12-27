@@ -17,6 +17,7 @@ data class Settings(
     val weatherLatitude: Double = 52.52,
     val weatherLongitude: Double = 13.405,
     val viewMode: String = "days",
+    val reminderMinutesBefore: Int = 0,
     val nightModeEnabled: Boolean = false,
     val nightModeStartHour: Int = 22,
     val nightModeEndHour: Int = 7,

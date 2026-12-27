@@ -9,7 +9,9 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
 
     override suspend fun doWork(): Result {
         return try {
-            (applicationContext as DeskCalApp).container.repository.syncNow()
+            val container = (applicationContext as DeskCalApp).container
+            container.repository.syncNow()
+            container.reminderScheduler.scheduleNext()
             Result.success()
         } catch (_: Exception) {
             Result.success()
