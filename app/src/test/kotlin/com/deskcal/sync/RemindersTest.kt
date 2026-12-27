@@ -11,7 +11,7 @@ class RemindersTest {
 
     private val tz = TimeZone.getTimeZone("Europe/Berlin")
 
-    private fun millis(y: Int, m: Int, d: Int, h: Int, min: Int = 0): Long {
+    private fun millis(y: Int, m: Int, d: Int, h: Int = 0, min: Int = 0): Long {
         val cal = Calendar.getInstance(tz)
         cal.clear()
         cal.set(y, m - 1, d, h, min, 0)

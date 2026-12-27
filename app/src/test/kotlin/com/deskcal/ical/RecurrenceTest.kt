@@ -27,7 +27,7 @@ class RecurrenceTest {
         end: Long,
         rule: RecurrenceRule? = null,
         exceptions: Set<Long> = emptySet(),
-    ) = ParsedEvent("u", "t", "", start, end, false, rule, exceptions)
+    ) = ParsedEvent("u", "t", "", "", start, end, false, rule, exceptions)
 
     private fun dow(millis: Long): Int =
         Calendar.getInstance(utc).apply { timeInMillis = millis }.get(Calendar.DAY_OF_WEEK)
