@@ -727,7 +727,11 @@ private fun MonthPage(
             items(weeks, key = { week -> week.first().day.startMillis }) { week ->
                 Row(Modifier.fillMaxWidth().height(76.dp)) {
                     week.forEach { cell ->
-                        MonthDayCell(cell = cell, onClick = { onDayClick(cell.day.startMillis) })
+                        MonthDayCell(
+                            cell = cell,
+                            onClick = { onDayClick(cell.day.startMillis) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -736,11 +740,10 @@ private fun MonthPage(
 }
 
 @Composable
-private fun MonthDayCell(cell: MonthCell, onClick: () -> Unit) {
+private fun MonthDayCell(cell: MonthCell, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val today = cell.day.isToday
     Box(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .fillMaxHeight()
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             .clickable(onClick = onClick)
