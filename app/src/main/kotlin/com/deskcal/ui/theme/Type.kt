@@ -10,7 +10,7 @@ private val DisplayFont = FontFamily.SansSerif
 private val BodyFont = FontFamily.SansSerif
 private val MonoFont = FontFamily.Monospace
 
-val DeskCalTypography = Typography(
+private val BaseTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayFont,
         fontSize = 72.sp,
@@ -112,3 +112,29 @@ val DeskCalTypography = Typography(
         letterSpacing = 0.66.sp,
     ),
 )
+
+private fun TextStyle.scaled(scale: Float) = copy(
+    fontSize = fontSize * scale,
+    lineHeight = lineHeight * scale,
+)
+
+fun DeskCalTypography(scale: Float = 1f): Typography {
+    val b = BaseTypography
+    return Typography(
+        displayLarge = b.displayLarge.scaled(scale),
+        displayMedium = b.displayMedium.scaled(scale),
+        displaySmall = b.displaySmall.scaled(scale),
+        headlineLarge = b.headlineLarge.scaled(scale),
+        headlineMedium = b.headlineMedium.scaled(scale),
+        headlineSmall = b.headlineSmall.scaled(scale),
+        titleLarge = b.titleLarge.scaled(scale),
+        titleMedium = b.titleMedium.scaled(scale),
+        titleSmall = b.titleSmall.scaled(scale),
+        bodyLarge = b.bodyLarge.scaled(scale),
+        bodyMedium = b.bodyMedium.scaled(scale),
+        bodySmall = b.bodySmall.scaled(scale),
+        labelLarge = b.labelLarge.scaled(scale),
+        labelMedium = b.labelMedium.scaled(scale),
+        labelSmall = b.labelSmall.scaled(scale),
+    )
+}

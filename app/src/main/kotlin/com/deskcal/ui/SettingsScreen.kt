@@ -294,6 +294,19 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                 )
             }
             item {
+                Column {
+                    listOf(0.85f to "Small", 1.0f to "Medium", 1.25f to "Large").forEach { (scale, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = settings.textScale == scale,
+                                onClick = { save { copy(textScale = scale) } },
+                            )
+                            Text("Text size: $label")
+                        }
+                    }
+                }
+            }
+            item {
                 OutlinedTextField(
                     value = settings.lookAheadWeeks.toString(),
                     onValueChange = { v ->

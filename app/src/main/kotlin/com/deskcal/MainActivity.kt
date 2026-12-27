@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.deskcal.di.AppContainer
 import com.deskcal.ui.DeskCalRoot
@@ -26,8 +27,11 @@ import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
 
+    private val container: AppContainer
+        get() = (application as DeskCalApp).container
+
     private val viewModel: WeekViewModel by viewModels {
-        (application as DeskCalApp).container.weekViewModelFactory()
+        container.weekViewModelFactory()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,11 +40,12 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
         setContent {
-            DeskCalTheme {
+            val settings by container.settings.settingsFlow.collectAsStateWithLifecycle()
+            DeskCalTheme(textScale = settings.textScale) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     DeskCalRoot(
                         viewModel = viewModel,
-                        container = (application as DeskCalApp).container,
+                        container = container,
                     )
                 }
             }
@@ -74,7 +79,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyNightMode() {
-        val container: AppContainer = (application as DeskCalApp).container
         val s = container.settings.settingsFlow.value
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val night = s.nightModeEnabled &&

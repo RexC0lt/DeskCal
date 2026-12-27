@@ -17,7 +17,7 @@ private val DeskCalShapes = Shapes(
 )
 
 @Composable
-fun DeskCalTheme(content: @Composable () -> Unit) {
+fun DeskCalTheme(textScale: Float = 1f, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = DeskCalPrimary,
@@ -46,7 +46,7 @@ fun DeskCalTheme(content: @Composable () -> Unit) {
             error = DeskCalError,
             onError = DeskCalOnPrimary,
         ),
-        typography = DeskCalTypography,
+        typography = DeskCalTypography(textScale),
         shapes = DeskCalShapes,
         content = content,
     )
