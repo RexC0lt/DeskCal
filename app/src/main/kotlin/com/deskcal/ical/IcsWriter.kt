@@ -39,7 +39,7 @@ object IcsWriter {
         val sb = StringBuilder()
         sb.append("BEGIN:VCALENDAR\r\n")
         sb.append("VERSION:2.0\r\n")
-        sb.append("PRODID:-//Radicale Calendar//Android//EN\r\n")
+        sb.append("PRODID:-//RadiDroid//Android//EN\r\n")
         sb.append("BEGIN:VEVENT\r\n")
         sb.append("UID:$uid\r\n")
         sb.append("DTSTAMP:${formatUtcDateTime(nowMillis)}\r\n")

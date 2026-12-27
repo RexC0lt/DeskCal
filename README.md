@@ -1,6 +1,6 @@
-# Radicale Calendar
+# RadiDroid
 
-Radicale Calendar is a **full Android calendar app** that syncs directly with a self-hosted
+RadiDroid is a **full Android calendar app** that syncs directly with a self-hosted
 [Radicale](https://radicale.org/) CalDAV server over the local network — no third-party sync app
 (DAVx5 etc.) required, the CalDAV client (discovery, sync, and read/write) is built in. It can
 also run on an old phone as an **always-on desk display** (see "Desk behaviour" below).
@@ -80,7 +80,7 @@ usage works on API 24–25.
 
 2. Create a user (`htpasswd -B -c /etc/radicale/users alice`) and a calendar. Radicale creates a
    calendar collection per user at `/<username>/<calendar-name>/`, e.g. `alice/personal/`.
-3. In the Radicale Calendar first-run wizard enter the **base URL** of the server, for example
+3. In the RadiDroid first-run wizard enter the **base URL** of the server, for example
    `http://192.168.1.50:5232` (plain HTTP on the LAN) or `https://calendar.example.lan`.
    The app appends `/.well-known/caldav` itself, follows Radicale's redirect to the principal,
    reads the calendar-home-set and lists the calendars for you to pick.
@@ -103,7 +103,7 @@ usage works on API 24–25.
    Alternatively copy `app-debug.apk` to the phone (USB file transfer, SD card, or a LAN share)
    and tap it in a file manager to install; allow "Install unknown apps" for that source when
    prompted.
-4. Open **Radicale Calendar** and complete the setup wizard. The week view opens directly afterwards.
+4. Open **RadiDroid** and complete the setup wizard. The week view opens directly afterwards.
 5. To keep the screen on while charging, leave the app open on the stand. Optionally enable
    "Launch on boot" in settings so the app starts after a reboot (on Android 10+ the system may
    block background activity starts on some devices; on Android 8 it works directly).
@@ -196,7 +196,7 @@ also fetches data for the weeks you look at.
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
    gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk \
-     --title "Radicale Calendar v1.0.0" \
+     --title "RadiDroid v1.0.0" \
      --notes "Full Android calendar synced from your self-hosted Radicale server. See the README for sideload instructions."
    ```
    You can also create the release in the GitHub web UI: **Releases → Draft a new release →

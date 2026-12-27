@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.DeskCal" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.RadiDroid" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:statusBarColor">@color/ink</item>
         <item name="android:navigationBarColor">@color/ink</item>
