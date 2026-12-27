@@ -647,7 +647,7 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weathe
         shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             weather?.let {
@@ -655,6 +655,8 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weathe
                     text = it.summary(),
                     style = MaterialTheme.typography.labelSmall,
                     color = DeskCalPrimaryLight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "  ·  ",
@@ -666,6 +668,8 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weathe
                 text = TimeFormat.statusDate(state.now),
                 style = MaterialTheme.typography.labelSmall,
                 color = DeskCalInkInverseMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "  ·  " + if (nextSync > 0) {
@@ -675,12 +679,16 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weathe
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = DeskCalInkInverseMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = statusText,
                 style = MaterialTheme.typography.labelMedium,
                 color = statusColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
