@@ -1,6 +1,10 @@
 package com.deskcal.week
 
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -34,8 +38,35 @@ object TimeFormat {
         dayMillis: Long,
         tz: TimeZone = TimeZone.getDefault(),
         locale: Locale = Locale.getDefault(),
-    ): String =
-        SimpleDateFormat("EEEEEE", locale).apply { timeZone = tz }.format(Date(dayMillis))
+    ): String {
+        // SimpleDateFormat("EEEEEE") falls back to the FULL weekday name; java.time's
+        // five-letter pattern is the actual narrow form (single letter / 1-2 chars).
+        val zone = try {
+            ZoneId.of(tz.id)
+        } catch (_: Exception) {
+            ZoneOffset.ofTotalSeconds(tz.getOffset(dayMillis) / 1000)
+        }
+        val date = Instant.ofEpochMilli(dayMillis).atZone(zone).toLocalDate()
+        return DateTimeFormatter.ofPattern("EEEEE", locale).format(date)
+    }
+
+    /**
+     * Combines a local day start with a minute-of-day, resolving the wall-clock time
+     * in [tz]. Adding minutes to midnight would be off by an hour on DST change days.
+     */
+    fun combineDayMinutes(
+        dayStartMillis: Long,
+        minutesOfDay: Int,
+        tz: TimeZone = TimeZone.getDefault(),
+    ): Long {
+        val cal = Calendar.getInstance(tz)
+        cal.timeInMillis = dayStartMillis
+        cal.set(Calendar.HOUR_OF_DAY, minutesOfDay / 60)
+        cal.set(Calendar.MINUTE, minutesOfDay % 60)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
 
     fun weekLabel(weekStart: Long, tz: TimeZone = TimeZone.getDefault(), mondayFirst: Boolean = true): String {
         val end = WeekLogic.addDays(weekStart, 6, tz)

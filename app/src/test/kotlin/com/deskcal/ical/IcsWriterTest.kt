@@ -60,4 +60,35 @@ class IcsWriterTest {
         assertEquals(start, parsed.startMillis)
         assertEquals(end, parsed.endMillis)
     }
+
+    @Test
+    fun foldsLongLinesAt75OctetsAndStillRoundTrips() {
+        val title = "Line " + "ä".repeat(80) + " end"
+        val description = "x".repeat(200)
+        val start = millis(2024, 6, 12, 9, 0)
+        val end = millis(2024, 6, 12, 10, 0)
+        val ics = IcsWriter.buildEvent(
+            "uid-5", title, description, "Room", start, end, allDay = false, tz = tz,
+        )
+        for (line in ics.split("\r\n")) {
+            assertTrue(line.toByteArray(Charsets.UTF_8).size <= 75)
+        }
+        val parsed = IcsParser.parseCalendar(ics, tz).single()
+        assertEquals(title, parsed.title)
+        assertEquals(description, parsed.description)
+    }
+
+    @Test
+    fun extraLinesKeepRecurrenceOnUpdate() {
+        val start = millis(2024, 6, 12, 9, 0)
+        val end = millis(2024, 6, 12, 10, 0)
+        val ics = IcsWriter.buildEvent(
+            "uid-6", "Weekly", "", "", start, end, allDay = false, tz = tz,
+            extraLines = listOf("RRULE:FREQ=WEEKLY;COUNT=3"),
+        )
+        val parsed = IcsParser.parseCalendar(ics, tz).single()
+        assertEquals(RecurrenceRule.Freq.WEEKLY, parsed.rule!!.freq)
+        assertEquals(3, parsed.rule!!.count)
+        assertEquals("uid-6", parsed.uid)
+    }
 }

@@ -34,6 +34,12 @@ interface OccurrenceDao {
     @Query("DELETE FROM occurrences WHERE calendarPath = :path")
     suspend fun deleteForCalendar(path: String)
 
+    @Query("DELETE FROM occurrences WHERE calendarPath NOT IN (:selectedPaths)")
+    suspend fun deleteForCalendarsNotIn(selectedPaths: Set<String>)
+
+    @Query("DELETE FROM occurrences")
+    suspend fun deleteAll()
+
     @Query(
         "SELECT * FROM occurrences " +
             "WHERE startMillis > :now AND startMillis < :rangeEnd " +

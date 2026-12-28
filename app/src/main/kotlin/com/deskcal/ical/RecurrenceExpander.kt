@@ -6,7 +6,10 @@ import java.util.TimeZone
 
 object RecurrenceExpander {
 
-    private const val MAX_ITERATIONS = 1000
+    // Large enough to cover old recurring series (e.g. a daily event from 2000 that is
+    // expanded in 2026 is ~9500 iterations). The loops break as soon as a candidate
+    // passes rangeEnd, so this cap only bounds broken / never-matching rules.
+    private const val MAX_ITERATIONS = 100_000
 
     fun expand(
         event: ParsedEvent,
@@ -14,7 +17,6 @@ object RecurrenceExpander {
         rangeEnd: Long,
         tz: TimeZone = TimeZone.getDefault(),
     ): List<Occurrence> {
-        val duration = (event.endMillis - event.startMillis).coerceAtLeast(0L)
         val rule = event.rule
         val starts = if (rule == null) {
             listOf(event.startMillis)
@@ -27,7 +29,7 @@ object RecurrenceExpander {
             .filter { start ->
                 (until == null || start <= until) &&
                     start < rangeEnd &&
-                    start + duration > rangeStart &&
+                    occurrenceEnd(event, start, tz) > rangeStart &&
                     !event.exceptions.contains(start)
             }
             .map { start ->
@@ -37,10 +39,36 @@ object RecurrenceExpander {
                     location = event.location,
                     description = event.description,
                     startMillis = start,
-                    endMillis = start + duration,
+                    endMillis = occurrenceEnd(event, start, tz),
                     allDay = event.allDay,
                 )
             }
+    }
+
+    /**
+     * End of the occurrence starting at [start]. Timed events keep their fixed length;
+     * all-day events keep their number of local calendar days so a DST change inside
+     * the event does not shift the end into the previous/next day.
+     */
+    private fun occurrenceEnd(event: ParsedEvent, start: Long, tz: TimeZone): Long {
+        if (!event.allDay) {
+            return start + (event.endMillis - event.startMillis).coerceAtLeast(0L)
+        }
+        val days = daySpan(event.startMillis, event.endMillis, tz)
+        return WeekLogic.addDays(start, days, tz)
+    }
+
+    /** Number of local calendar days a [start, end) span covers. */
+    private fun daySpan(start: Long, end: Long, tz: TimeZone): Int {
+        if (end <= start) return 0
+        val startDay = WeekLogic.dayStart(start, tz)
+        var days = 0
+        var next = startDay
+        while (next < end) {
+            days++
+            next = WeekLogic.addDays(startDay, days, tz)
+        }
+        return days
     }
 
     private fun generateStarts(
@@ -57,21 +85,27 @@ object RecurrenceExpander {
         var lastWeekStart = WeekLogic.weekStart(event.startMillis, tz)
         var i = 0
         while (i < MAX_ITERATIONS) {
-            val candidate: Long? = when (rule.freq) {
+            when (rule.freq) {
                 RecurrenceRule.Freq.DAILY -> {
                     val c = base.clone() as Calendar
                     c.add(Calendar.DAY_OF_MONTH, i * rule.interval)
-                    c.timeInMillis
+                    val t = c.timeInMillis
+                    if (t >= rangeEnd) break
+                    result.add(t)
                 }
                 RecurrenceRule.Freq.WEEKLY -> {
                     if (rule.byDay.isNullOrEmpty()) {
                         val c = base.clone() as Calendar
                         c.add(Calendar.DAY_OF_MONTH, i * 7 * rule.interval)
-                        c.timeInMillis
+                        val t = c.timeInMillis
+                        if (t >= rangeEnd) break
+                        result.add(t)
                     } else {
                         val c = base.clone() as Calendar
                         c.add(Calendar.DAY_OF_MONTH, i)
-                        val ws = WeekLogic.weekStart(c.timeInMillis, tz)
+                        val t = c.timeInMillis
+                        if (t >= rangeEnd) break
+                        val ws = WeekLogic.weekStart(t, tz)
                         if (ws != lastWeekStart) {
                             weekCounter++
                             lastWeekStart = ws
@@ -79,40 +113,59 @@ object RecurrenceExpander {
                         if (rule.byDay.contains(c.get(Calendar.DAY_OF_WEEK)) &&
                             weekCounter % rule.interval == 0
                         ) {
-                            c.timeInMillis
-                        } else {
-                            null
+                            result.add(t)
                         }
                     }
                 }
                 RecurrenceRule.Freq.MONTHLY -> {
-                    val c = base.clone() as Calendar
-                    c.add(Calendar.MONTH, i * rule.interval)
-                    if (c.get(Calendar.DAY_OF_MONTH) != baseDayOfMonth) {
-                        null
-                    } else if (rule.byMonthDay != null &&
-                        !rule.byMonthDay.contains(c.get(Calendar.DAY_OF_MONTH))
-                    ) {
-                        null
-                    } else {
-                        c.timeInMillis
+                    val month = Calendar.getInstance(tz).apply {
+                        timeInMillis = event.startMillis
+                        add(Calendar.MONTH, i * rule.interval)
+                        set(Calendar.DAY_OF_MONTH, 1)
+                    }
+                    if (month.timeInMillis >= rangeEnd) break
+                    val lastDay = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+                    val days = sortedSetOf<Int>()
+                    when {
+                        rule.byMonthDay != null -> {
+                            for (md in rule.byMonthDay) {
+                                val d = if (md > 0) md else lastDay + 1 + md
+                                if (d in 1..lastDay) days.add(d)
+                            }
+                            if (rule.byDay != null) {
+                                days.retainAll { d ->
+                                    month.set(Calendar.DAY_OF_MONTH, d)
+                                    rule.byDay.contains(month.get(Calendar.DAY_OF_WEEK))
+                                }
+                            }
+                        }
+                        rule.byDay != null -> {
+                            for (d in 1..lastDay) {
+                                month.set(Calendar.DAY_OF_MONTH, d)
+                                if (rule.byDay.contains(month.get(Calendar.DAY_OF_WEEK))) days.add(d)
+                            }
+                        }
+                        baseDayOfMonth in 1..lastDay -> days.add(baseDayOfMonth)
+                    }
+                    for (d in days) {
+                        month.set(Calendar.DAY_OF_MONTH, d)
+                        val t = month.timeInMillis
+                        if (t < event.startMillis) continue
+                        if (t >= rangeEnd) break
+                        result.add(t)
                     }
                 }
                 RecurrenceRule.Freq.YEARLY -> {
                     val c = base.clone() as Calendar
                     c.add(Calendar.YEAR, i * rule.interval)
-                    if (c.get(Calendar.MONTH) != baseMonth ||
-                        c.get(Calendar.DAY_OF_MONTH) != baseDayOfMonth
+                    val t = c.timeInMillis
+                    if (t >= rangeEnd) break
+                    if (c.get(Calendar.MONTH) == baseMonth &&
+                        c.get(Calendar.DAY_OF_MONTH) == baseDayOfMonth
                     ) {
-                        null
-                    } else {
-                        c.timeInMillis
+                        result.add(t)
                     }
                 }
-            }
-            if (candidate != null) {
-                if (candidate >= rangeEnd) break
-                result.add(candidate)
             }
             i++
         }

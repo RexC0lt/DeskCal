@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 class WeekLogicTest {
@@ -130,5 +131,21 @@ class WeekLogicTest {
         val b = WeekLogic.weekStart(millis(2024, 4, 1), tz)
         assertEquals(4, WeekLogic.weeksBetween(a, b))
         assertEquals(-4, WeekLogic.weeksBetween(b, a))
+    }
+
+    @Test
+    fun weekdayNarrow_returnsSingleLetterNotFullName() {
+        // Monday 2024-06-10, Wednesday 2024-06-12
+        assertEquals("M", TimeFormat.weekdayNarrow(millis(2024, 6, 10), tz, Locale.US))
+        assertEquals("W", TimeFormat.weekdayNarrow(millis(2024, 6, 12), tz, Locale.US))
+    }
+
+    @Test
+    fun combineDayMinutes_usesWallClockTimeOnDstDay() {
+        val day = millis(2026, 3, 29) // Berlin spring-forward day (23 h)
+        assertEquals(
+            millis(2026, 3, 29, 9, 0),
+            TimeFormat.combineDayMinutes(day, 9 * 60, tz),
+        )
     }
 }

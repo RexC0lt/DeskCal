@@ -255,11 +255,17 @@ class CalDavClient private constructor(
         else -> CalDavException.HttpError(code, "HTTP $code for $url")
     }
 
-    private fun newRequest(url: HttpUrl): Request.Builder =
-        Request.Builder()
+    private fun newRequest(url: HttpUrl): Request.Builder {
+        val builder = Request.Builder()
             .url(url)
-            .header("Authorization", Credentials.basic(username, password))
             .header("Accept", "application/xml, text/xml, */*")
+        // Never hand the stored Basic credentials to a different host (cross-origin
+        // redirects or absolute calendar hrefs would otherwise leak them).
+        if (url.host == baseUrl.host) {
+            builder.header("Authorization", Credentials.basic(username, password))
+        }
+        return builder
+    }
 
     companion object {
         private val XML_MEDIA_TYPE = "application/xml; charset=utf-8".toMediaType()

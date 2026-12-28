@@ -30,8 +30,14 @@ class SettingsRepository(context: Context) {
     private val _settings = MutableStateFlow(read())
     val settingsFlow: StateFlow<Settings> = _settings.asStateFlow()
 
+    @Volatile
+    private var selfWriting = false
+
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        _settings.value = read()
+        if (!selfWriting) {
+            val fresh = read()
+            if (fresh != _settings.value) _settings.value = fresh
+        }
     }
 
     init {
@@ -69,10 +75,24 @@ class SettingsRepository(context: Context) {
         lastSyncError = prefs.getString(KEY_LAST_ERROR, null),
     )
 
+    @Synchronized
     fun update(block: Settings.() -> Settings) {
         val current = _settings.value
         val next = current.block()
         if (next == current) return
+        // SharedPreferences listeners fire asynchronously; two updates in quick
+        // succession would otherwise both start from the stale flow value and the
+        // second one would silently undo the first.
+        selfWriting = true
+        try {
+            writePrefs(next)
+        } finally {
+            selfWriting = false
+        }
+        _settings.value = next
+    }
+
+    private fun writePrefs(next: Settings) {
         prefs.edit().apply {
             putStringSet(KEY_SELECTED_CALENDARS, next.selectedCalendars)
             putInt(KEY_REFRESH_INTERVAL, next.refreshIntervalMinutes)

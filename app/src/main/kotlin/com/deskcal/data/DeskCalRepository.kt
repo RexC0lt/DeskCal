@@ -13,12 +13,15 @@ import okhttp3.HttpUrl
 import com.deskcal.util.Clock
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.WeekLogic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 class DeskCalRepository(
     private val settings: SettingsRepository,
@@ -29,6 +32,9 @@ class DeskCalRepository(
 
     private val syncMutex = Mutex()
 
+    @Volatile
+    private var lastSyncedRange: LongRange? = null
+
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
@@ -37,6 +43,12 @@ class DeskCalRepository(
 
     fun setOnline(online: Boolean) {
         _online.value = online
+    }
+
+    /** True when the last successful sync covered the whole [rangeStart, rangeEnd) range. */
+    fun isRangeSynced(rangeStart: Long, rangeEnd: Long): Boolean {
+        val range = lastSyncedRange ?: return false
+        return range.first <= rangeStart && range.last >= rangeEnd
     }
 
     fun observeRange(rangeStart: Long, rangeEnd: Long): Flow<List<OccurrenceLike>> =
@@ -84,6 +96,11 @@ class DeskCalRepository(
             Result.failure(CalDavException.from(e))
         }
 
+    /** Drops the cached occurrences of one calendar (used when it is deselected). */
+    suspend fun deleteCalendarEvents(path: String) {
+        withContext(Dispatchers.IO) { db.occurrenceDao().deleteForCalendar(path) }
+    }
+
     suspend fun syncNow(anchorWeek: Long? = null, force: Boolean = false) {
         if (force) {
             syncMutex.lock()
@@ -91,91 +108,111 @@ class DeskCalRepository(
             return
         }
         try {
-            val s = settings.settingsFlow.value
-            if (!s.setupCompleted || s.serverUrl.isBlank()) {
-                _syncStatus.value = SyncStatus.Idle
-                return
-            }
-            _syncStatus.value = SyncStatus.Syncing
-            val now = clock.now()
-            val anchor = anchorWeek ?: WeekLogic.weekStart(now, mondayFirst = s.weekStartMonday)
-            val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor, mondayFirst = s.weekStartMonday), -1)
-            val rangeEnd = maxOf(now, anchor) + s.lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
-            val client = clientFactory(s)
-            // Re-discover so stored calendar paths can be matched against what the
-            // server currently serves. "Test connection" only proves that discovery
-            // works; resolving a stale path against the base URL alone can still
-            // point at a resource that no longer exists (HTTP 404 on every REPORT).
-            val discovered = try {
-                client.discover()
-            } catch (_: Throwable) {
-                emptyList()
-            }
-            val colors = db.calendarDao().getAll().associate { it.path to it.color }
-            var firstError: Throwable? = null
-            val stale = mutableListOf<String>()
-            for (path in s.selectedCalendars) {
-                try {
-                    val url = client.resolveCalendarUrl(path, discovered)
-                    val icsBodies = client.fetchEvents(url, rangeStart, rangeEnd)
-                    val rows = mutableListOf<OccurrenceEntity>()
-                    for (body in icsBodies) {
-                        try {
-                            for (event in IcsParser.parseCalendar(body)) {
-                                for (occ in RecurrenceExpander.expand(event, rangeStart, rangeEnd)) {
-                                    rows.add(
-                                        OccurrenceEntity(
-                                            calendarPath = path,
-                                            eventUid = occ.uid,
-                                            startMillis = occ.startMillis,
-                                            title = occ.title,
-                                            location = occ.location,
-                                            description = occ.description,
-                                            endMillis = occ.endMillis,
-                                            allDay = occ.allDay,
-                                            calendarColor = colors[path],
-                                        )
-                                    )
-                                }
-                            }
-                        } catch (_: Exception) {
-                        }
-                    }
-                    // Replace everything inside the synced range for this calendar:
-                    // events deleted or moved on the server must not linger in the
-                    // local cache (insertAll alone only overwrites existing keys).
-                    db.occurrenceDao().deleteOutsideRange(path, rangeStart, rangeEnd)
-                    db.occurrenceDao().deleteInRange(path, rangeStart, rangeEnd)
-                    db.occurrenceDao().insertAll(rows)
-                } catch (e: Throwable) {
-                    val caldav = CalDavException.from(e)
-                    val goneFromServer = caldav is CalDavException.NotFound && discovered.isNotEmpty() &&
-                        discovered.none { it.path == path }
-                    if (goneFromServer) stale += path else if (firstError == null) firstError = e
-                }
-            }
-            if (stale.isNotEmpty()) {
-                settings.update { copy(selectedCalendars = selectedCalendars - stale.toSet()) }
-                db.calendarDao().deleteByPaths(stale)
-            }
-            val at = clock.now()
-            val staleNote = if (stale.isNotEmpty()) {
-                "Not found on the server anymore, removed from the selection: " + stale.joinToString(", ")
-            } else null
-            if (firstError == null && staleNote == null) {
-                _syncStatus.value = SyncStatus.Ok(at)
-                settings.update { copy(lastSyncAt = at, lastSyncError = null) }
-            } else {
-                val message = if (firstError != null) {
-                    CalDavException.describe(firstError) + (staleNote?.let { " Also: $it" } ?: "")
-                } else {
-                    staleNote!!
-                }
-                _syncStatus.value = SyncStatus.Error(message, at)
-                settings.update { copy(lastSyncError = message) }
+            withContext(Dispatchers.IO) {
+                syncLocked(anchorWeek)
             }
         } finally {
             syncMutex.unlock()
+        }
+    }
+
+    private suspend fun syncLocked(anchorWeek: Long?) {
+        val s = settings.settingsFlow.value
+        if (!s.setupCompleted || s.serverUrl.isBlank()) {
+            _syncStatus.value = SyncStatus.Idle
+            return
+        }
+        _syncStatus.value = SyncStatus.Syncing
+        val now = clock.now()
+        val anchor = anchorWeek ?: WeekLogic.weekStart(now, mondayFirst = s.weekStartMonday)
+        val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor, mondayFirst = s.weekStartMonday), -1)
+        val rangeEnd = maxOf(now, anchor) + s.lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
+        val client = clientFactory(s)
+        // Re-discover so stored calendar paths can be matched against what the
+        // server currently serves. "Test connection" only proves that discovery
+        // works; resolving a stale path against the base URL alone can still
+        // point at a resource that no longer exists (HTTP 404 on every REPORT).
+        val discovered = try {
+            client.discover()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        val colors = db.calendarDao().getAll().associate { it.path to it.color }
+        var firstError: Throwable? = null
+        val stale = mutableListOf<String>()
+        for (path in s.selectedCalendars) {
+            try {
+                val url = client.resolveCalendarUrl(path, discovered)
+                val icsBodies = client.fetchEvents(url, rangeStart, rangeEnd)
+                val rows = mutableListOf<OccurrenceEntity>()
+                for (body in icsBodies) {
+                    try {
+                        for (event in IcsParser.parseCalendar(body)) {
+                            for (occ in RecurrenceExpander.expand(event, rangeStart, rangeEnd)) {
+                                rows.add(
+                                    OccurrenceEntity(
+                                        calendarPath = path,
+                                        eventUid = occ.uid,
+                                        startMillis = occ.startMillis,
+                                        title = occ.title,
+                                        location = occ.location,
+                                        description = occ.description,
+                                        endMillis = occ.endMillis,
+                                        allDay = occ.allDay,
+                                        calendarColor = colors[path],
+                                    )
+                                )
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                // Replace everything inside the synced range for this calendar:
+                // events deleted or moved on the server must not linger in the
+                // local cache (insertAll alone only overwrites existing keys).
+                db.occurrenceDao().deleteOutsideRange(path, rangeStart, rangeEnd)
+                db.occurrenceDao().deleteInRange(path, rangeStart, rangeEnd)
+                db.occurrenceDao().insertAll(rows)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val caldav = CalDavException.from(e)
+                val goneFromServer = caldav is CalDavException.NotFound && discovered.isNotEmpty() &&
+                    discovered.none { it.path == path }
+                if (goneFromServer) stale += path else if (firstError == null) firstError = e
+            }
+        }
+        if (stale.isNotEmpty()) {
+            settings.update { copy(selectedCalendars = selectedCalendars - stale.toSet()) }
+            db.calendarDao().deleteByPaths(stale)
+        }
+        // Events of deselected / removed calendars must not stay visible from the cache.
+        val selected = settings.settingsFlow.value.selectedCalendars
+        if (selected.isEmpty()) {
+            db.occurrenceDao().deleteAll()
+        } else {
+            db.occurrenceDao().deleteForCalendarsNotIn(selected)
+        }
+        if (firstError == null) {
+            lastSyncedRange = rangeStart..rangeEnd
+        }
+        val at = clock.now()
+        val staleNote = if (stale.isNotEmpty()) {
+            "Not found on the server anymore, removed from the selection: " + stale.joinToString(", ")
+        } else null
+        if (firstError == null && staleNote == null) {
+            _syncStatus.value = SyncStatus.Ok(at)
+            settings.update { copy(lastSyncAt = at, lastSyncError = null) }
+        } else {
+            val message = if (firstError != null) {
+                CalDavException.describe(firstError) + (staleNote?.let { " Also: $it" } ?: "")
+            } else {
+                staleNote!!
+            }
+            _syncStatus.value = SyncStatus.Error(message, at)
+            settings.update { copy(lastSyncError = message) }
         }
     }
 
@@ -221,15 +258,52 @@ class DeskCalRepository(
         allDay: Boolean,
     ): Result<Unit> = runCatching {
         val client = clientFactory(settings.settingsFlow.value)
+        val sourceUrl = calendarUrlFor(calendarPath)
+        // Editing an occurrence of a recurring event must not drop its recurrence:
+        // rewrite the resource from the form would otherwise turn the whole series
+        // into a single event. Keep the master's DTSTART/DTEND and RRULE/EXDATE and
+        // apply the edited title/description/location to the series.
+        var effectiveStart = startMillis
+        var effectiveEnd = endMillis
+        var effectiveAllDay = allDay
+        var extraLines: List<String> = emptyList()
+        val existing = try {
+            client.getEvent(sourceUrl, uid)
+        } catch (_: Throwable) {
+            null
+        }
+        if (existing != null) {
+            val master = try {
+                IcsParser.parseCalendar(existing).firstOrNull { it.rule != null }
+            } catch (_: Exception) {
+                null
+            }
+            if (master != null) {
+                extraLines = existing.replace("\r\n", "\n").replace('\r', '\n')
+                    .replace(Regex("\n[ \t]"), "")
+                    .split('\n')
+                    .map { it.trim() }
+                    .filter { line ->
+                        val upper = line.uppercase()
+                        upper.startsWith("RRULE:") || upper.startsWith("RRULE;") ||
+                            upper.startsWith("EXDATE:") || upper.startsWith("EXDATE;")
+                    }
+                effectiveStart = master.startMillis
+                effectiveEnd = master.endMillis
+                effectiveAllDay = master.allDay
+            }
+        }
         val ics = IcsWriter.buildEvent(
-            uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
+            uid, title, description, location, effectiveStart, effectiveEnd, effectiveAllDay,
+            clock.now(), extraLines = extraLines,
         )
         if (targetCalendarPath.isNotBlank() && targetCalendarPath != calendarPath) {
-            // Moved to another calendar: remove the old resource, create in the new one.
-            client.deleteEvent(calendarUrlFor(calendarPath), uid)
+            // Moved to another calendar: create the copy first and only then remove the
+            // old resource, so a failed PUT cannot lose the event.
             client.putEvent(calendarUrlFor(targetCalendarPath), uid, ics, create = true)
+            client.deleteEvent(sourceUrl, uid)
         } else {
-            client.putEvent(calendarUrlFor(calendarPath), uid, ics, create = false)
+            client.putEvent(sourceUrl, uid, ics, create = false)
         }
         syncNow(force = true)
     }

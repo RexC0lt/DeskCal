@@ -63,7 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -109,8 +109,6 @@ import com.deskcal.week.nowNext
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.searchOccurrences
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
@@ -119,17 +117,25 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val calendars by viewModel.calendars.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
+    // Report only the settled page: intermediate pages during an animated jump must
+    // not overwrite the displayed week.
+    val currentWeekStart by rememberUpdatedState(state.currentWeekStart)
     LaunchedEffect(Unit) {
-        snapshotFlow { pagerState.currentPage }.collectLatest { page ->
-            viewModel.onPageSelected(page, state.currentWeekStart)
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            viewModel.onPageSelected(page, currentWeekStart)
         }
     }
 
-    LaunchedEffect(state.currentWeekStart) {
-        pagerState.animateScrollToPage(WeekViewModel.CENTER_PAGE)
+    // Keep the pager on the week the ViewModel says is displayed (month tap, view
+    // switch, auto-advance to the new current week). Swiping to a new page updates
+    // displayedWeekStart to that same page, so this is a no-op then.
+    LaunchedEffect(state.currentWeekStart, state.displayedWeekStart) {
+        val target = (WeekViewModel.CENTER_PAGE +
+            WeekLogic.weeksBetween(state.currentWeekStart, state.displayedWeekStart))
+            .coerceIn(0, WeekViewModel.PAGE_COUNT - 1)
+        if (pagerState.currentPage != target) pagerState.scrollToPage(target)
     }
 
     var selectedEvent by remember { mutableStateOf<EventUi?>(null) }
@@ -275,14 +281,6 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                                     onToday = { viewModel.onTodayMonth() },
                                     onDayClick = { dayStart ->
                                         viewModel.showDayInWeekView(dayStart)
-                                        val target = WeekLogic.weekStart(
-                                            dayStart,
-                                            mondayFirst = state.settings.weekStartMonday,
-                                        )
-                                        val page = (WeekViewModel.CENTER_PAGE +
-                                            WeekLogic.weeksBetween(state.currentWeekStart, target))
-                                            .coerceIn(0, WeekViewModel.PAGE_COUNT - 1)
-                                        scope.launch { pagerState.animateScrollToPage(page) }
                                     },
                                     searchQuery = searchQuery,
                                 )
@@ -597,8 +595,10 @@ private fun EventFormDialog(
                         localError = "Enter valid times (HH:mm), end after start"
                         return@TextButton
                     }
-                    start = baseDay + s * 60_000L
-                    end = baseDay + e * 60_000L
+                    // Resolve local wall-clock times in the current timezone; adding
+                    // minutes to midnight is wrong on DST change days.
+                    start = TimeFormat.combineDayMinutes(baseDay, s)
+                    end = TimeFormat.combineDayMinutes(baseDay, e)
                 }
                 onSave(selectedCalendar, titleText.trim(), descriptionText.trim(), locationText.trim(), start, end, allDay)
             }) {

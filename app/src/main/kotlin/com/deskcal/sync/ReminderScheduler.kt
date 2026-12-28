@@ -53,7 +53,13 @@ class ReminderScheduler(
                     calendarColor = it.calendarColor,
                 )
             }
-            val plan = nextReminder(occurrences, now, minutes.toLong()) ?: return@launch
+            val plan = nextReminder(occurrences, now, minutes.toLong())
+            if (plan == null) {
+                // No upcoming event: drop a pending reminder left over from a deleted
+                // or moved event instead of firing it for something that is gone.
+                workManager.cancelUniqueWork(REMINDER_WORK)
+                return@launch
+            }
             val delay = (plan.fireAtMillis - now).coerceAtLeast(0L)
             val work = OneTimeWorkRequestBuilder<ReminderWorker>()
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)

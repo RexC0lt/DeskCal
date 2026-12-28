@@ -170,4 +170,90 @@ class RecurrenceTest {
         assertEquals(2L * 24 * 60 * 60 * 1000, occ[0].endMillis - occ[0].startMillis)
         assertEquals(utc(2024, 6, 10, 8, 0), occ[1].startMillis)
     }
+
+    private fun berlin(y: Int, m: Int, d: Int, h: Int = 0, mi: Int = 0): Long {
+        val c = Calendar.getInstance(tz)
+        c.clear()
+        c.set(y, m - 1, d, h, mi, 0)
+        return c.timeInMillis
+    }
+
+    @Test
+    fun oldDailySeriesStillExpandsBeyondThousandIterations() {
+        // Started more than 1000 days before the requested range (the old iteration
+        // cap silently returned nothing for it).
+        val rule = RecurrenceRule.parse("FREQ=DAILY", tz)!!
+        val e = event(utc(2020, 1, 1, 8, 0), utc(2020, 1, 1, 9, 0), rule)
+        val occ = RecurrenceExpander.expand(
+            e,
+            utc(2026, 6, 1, 0, 0),
+            utc(2026, 6, 8, 0, 0),
+            tz,
+        )
+        assertEquals(7, occ.size)
+        assertEquals("2026-06-01", java.time.Instant.ofEpochMilli(occ.first().startMillis)
+            .atZone(java.time.ZoneId.of("UTC")).toLocalDate().toString())
+    }
+
+    @Test
+    fun dateOnlyUntilIncludesTheWholeLastDay() {
+        val rule = RecurrenceRule.parse("FREQ=DAILY;UNTIL=20240605", utc)!!
+        val e = event(utc(2024, 6, 3, 8, 0), utc(2024, 6, 3, 9, 0), rule)
+        val occ = RecurrenceExpander.expand(e, rangeStart, rangeEnd, utc)
+        assertEquals(3, occ.size)
+        assertEquals(utc(2024, 6, 5, 8, 0), occ.last().startMillis)
+    }
+
+    @Test
+    fun monthlyByMonthDayGeneratesEveryListedDay() {
+        val rule = RecurrenceRule.parse("FREQ=MONTHLY;BYMONTHDAY=1,15", utc)!!
+        val e = event(utc(2024, 1, 15, 8, 0), utc(2024, 1, 15, 9, 0), rule)
+        val occ = RecurrenceExpander.expand(e, rangeStart, rangeEnd, utc)
+        assertEquals(
+            listOf(utc(2024, 6, 1, 8, 0), utc(2024, 6, 15, 8, 0)),
+            occ.map { it.startMillis },
+        )
+    }
+
+    @Test
+    fun monthlyByDayGeneratesEveryMatchingWeekday() {
+        val rule = RecurrenceRule.parse("FREQ=MONTHLY;BYDAY=MO", utc)!!
+        val e = event(utc(2024, 6, 3, 8, 0), utc(2024, 6, 3, 9, 0), rule) // a Monday
+        val occ = RecurrenceExpander.expand(e, rangeStart, rangeEnd, utc)
+        assertEquals(
+            listOf(3, 10, 17, 24).map { utc(2024, 6, it, 8, 0) },
+            occ.map { it.startMillis },
+        )
+    }
+
+    @Test
+    fun ordinalMonthlyByDayFallsBackToBasePattern() {
+        // 2MO is unsupported: fall back to the DTSTART day-of-month instead of
+        // treating it as every Monday.
+        val rule = RecurrenceRule.parse("FREQ=MONTHLY;BYDAY=2MO", utc)!!
+        assertTrue(rule.byDay == null)
+        val e = event(utc(2024, 6, 12, 8, 0), utc(2024, 6, 12, 9, 0), rule)
+        val occ = RecurrenceExpander.expand(e, rangeStart, rangeEnd, utc)
+        assertEquals(1, occ.size)
+        assertEquals(12, dom(occ[0].startMillis))
+    }
+
+    @Test
+    fun allDayRecurrenceAcrossDstKeepsOneDayLength() {
+        val rule = RecurrenceRule.parse("FREQ=WEEKLY;COUNT=2", tz)!!
+        val e = ParsedEvent(
+            "u", "t", "", "",
+            berlin(2026, 3, 22), berlin(2026, 3, 23), true, rule, emptySet(),
+        )
+        val occ = RecurrenceExpander.expand(
+            e,
+            berlin(2026, 3, 1),
+            berlin(2026, 4, 30),
+            tz,
+        )
+        assertEquals(2, occ.size)
+        assertEquals(berlin(2026, 3, 29), occ[1].startMillis) // DST spring-forward day
+        assertEquals(berlin(2026, 3, 30), occ[1].endMillis)
+        assertEquals(23L * 60 * 60 * 1000, occ[1].endMillis - occ[1].startMillis)
+    }
 }

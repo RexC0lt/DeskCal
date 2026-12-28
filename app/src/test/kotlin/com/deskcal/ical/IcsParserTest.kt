@@ -118,4 +118,49 @@ class IcsParserTest {
         assertEquals(5, e.rule!!.count)
         assertEquals(1, e.exceptions.size)
     }
+
+    @Test
+    fun unparseableEventDoesNotDropTheOtherEventsInTheFile() {
+        // ical4j refuses the whole calendar when one VEVENT is invalid; the parser
+        // falls back to event-by-event parsing.
+        val ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:broken@test
+            DTSTART:not-a-date
+            SUMMARY:Broken
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:good@test
+            DTSTART:20240610T090000Z
+            SUMMARY:Good one
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent()
+        val events = IcsParser.parseCalendar(ics, tz)
+        assertEquals(1, events.size)
+        assertEquals("good@test", events[0].uid)
+    }
+
+    @Test
+    fun allDayEventWithoutDtendUsesLocalCalendarDayAcrossDst() {
+        // 2026-03-29 is the spring-forward day in Europe/Berlin (23 hours long).
+        val ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:dst-day@test
+            DTSTART;VALUE=DATE:20260329
+            SUMMARY:DST day
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent()
+        val e = IcsParser.parseCalendar(ics, tz).single()
+        assertTrue(e.allDay)
+        assertEquals(23L * 60 * 60 * 1000, e.endMillis - e.startMillis)
+        val end = Calendar.getInstance(tz).apply { timeInMillis = e.endMillis }
+        assertEquals(30, end.get(Calendar.DAY_OF_MONTH))
+        assertEquals(0, end.get(Calendar.HOUR_OF_DAY))
+    }
 }

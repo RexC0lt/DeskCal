@@ -14,7 +14,7 @@ fun DeskCalRoot(viewModel: WeekViewModel, container: AppContainer) {
     var showSettings by remember { mutableStateOf(false) }
     when {
         !settings.setupCompleted -> SetupWizard(container = container, onFinished = {})
-        showSettings -> SettingsScreen(container = container, onClose = { showSettings = false })
+        showSettings -> SettingsScreen(container = container, viewModel = viewModel, onClose = { showSettings = false })
         else -> WeekScreen(viewModel = viewModel, onOpenSettings = { showSettings = true })
     }
 }

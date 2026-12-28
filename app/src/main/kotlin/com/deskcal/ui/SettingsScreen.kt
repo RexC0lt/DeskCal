@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
+fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: () -> Unit) {
     val settings by container.settings.settingsFlow.collectAsStateWithLifecycle()
     var calendars by remember { mutableStateOf<List<CalendarEntity>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -258,6 +258,11 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                                     }
                                 )
                             }
+                            if (!checked) {
+                                // Drop the cached events of the deselected calendar now
+                                // instead of leaving them visible until the next sync.
+                                scope.launch { container.repository.deleteCalendarEvents(cal.path) }
+                            }
                         },
                     )
                     Column {
@@ -333,7 +338,7 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = settings.viewMode == mode,
-                                onClick = { save { copy(viewMode = mode) } },
+                                onClick = { viewModel.setViewMode(mode) },
                             )
                             Text("View: $label")
                         }
@@ -401,7 +406,11 @@ fun SettingsScreen(container: AppContainer, onClose: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(
                                     selected = settings.reminderMinutesBefore == min,
-                                    onClick = { save { copy(reminderMinutesBefore = min) } },
+                                    onClick = {
+                                        save { copy(reminderMinutesBefore = min) }
+                                        // Reschedule the pending reminder with the new lead time.
+                                        container.reminderScheduler.scheduleNext()
+                                    },
                                 )
                                 Text(label)
                             }

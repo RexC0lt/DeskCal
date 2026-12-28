@@ -77,7 +77,10 @@ class WeekViewModel(
                     WeekLogic.addDays(t.displayedMonth, -7) to
                         WeekLogic.addDays(addMonths(t.displayedMonth, 1), 7)
                 } else {
-                    WeekLogic.addWeeks(t.current, -8) to WeekLogic.addWeeks(t.current, s.lookAheadWeeks + 4)
+                    // Cover the visible week as well as the current week (NOW/NEXT bar).
+                    val firstWeek = minOf(t.displayed, t.current)
+                    val lastWeek = maxOf(t.displayed, t.current)
+                    WeekLogic.addWeeks(firstWeek, -8) to WeekLogic.addWeeks(lastWeek, s.lookAheadWeeks + 4)
                 }
                 repository.observeRange(rangeStart, rangeEnd).map { occurrences ->
                     WeekUiState(
@@ -116,6 +119,9 @@ class WeekViewModel(
                 )
                 if (current != _currentWeek.value) {
                     _currentWeek.value = current
+                    // The week rolled over: follow the new current week (the pager
+                    // scrolls back to its center page from the screen).
+                    _displayedWeek.value = current
                 }
                 delay(TICK_MS)
             }
@@ -129,20 +135,43 @@ class WeekViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            var lastMondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
+            settingsRepo.settingsFlow.collectLatest { s ->
+                if (s.weekStartMonday != lastMondayFirst) {
+                    lastMondayFirst = s.weekStartMonday
+                    _currentWeek.value = WeekLogic.weekStart(clock.now(), mondayFirst = s.weekStartMonday)
+                    _displayedWeek.value =
+                        WeekLogic.weekStart(_displayedWeek.value, mondayFirst = s.weekStartMonday)
+                    _displayedMonth.value = monthStart(_displayedMonth.value)
+                }
+            }
+        }
     }
 
     fun onPageSelected(page: Int, currentWeek: Long) {
-        _displayedWeek.value = WeekLogic.addWeeks(currentWeek, page - CENTER_PAGE)
+        val week = WeekLogic.addWeeks(currentWeek, page - CENTER_PAGE)
+        _displayedWeek.value = week
+        val weekEnd = WeekLogic.addWeeks(week, 1)
+        if (!repository.isRangeSynced(week, weekEnd)) {
+            // Swiped to a week that is not covered by the last sync yet.
+            viewModelScope.launch {
+                delay(300)
+                repository.syncNow(anchorWeek = week)
+            }
+        }
     }
 
     fun setViewMode(mode: String) {
-        val mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
+        val s = settingsRepo.settingsFlow.value
+        if (s.viewMode == mode) return
         if (mode == "month") {
             _displayedMonth.value = monthStart(_displayedWeek.value)
-        } else {
-            _displayedWeek.value = WeekLogic.weekStart(_displayedMonth.value, mondayFirst = mondayFirst)
+        } else if (s.viewMode == "month") {
+            _displayedWeek.value = WeekLogic.weekStart(_displayedMonth.value, mondayFirst = s.weekStartMonday)
         }
         settingsRepo.update { copy(viewMode = mode) }
+        refresh()
     }
 
     fun onMonthNav(deltaMonths: Int) {
@@ -160,6 +189,7 @@ class WeekViewModel(
         val mondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
         _displayedWeek.value = WeekLogic.weekStart(dayStart, mondayFirst = mondayFirst)
         settingsRepo.update { copy(viewMode = "days") }
+        refresh()
     }
 
     fun refresh() {

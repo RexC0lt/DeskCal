@@ -1,5 +1,6 @@
 package com.deskcal.ical
 
+import com.deskcal.week.WeekLogic
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -60,10 +61,20 @@ data class RecurrenceRule(
             }
             val interval = parts["INTERVAL"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
             val count = parts["COUNT"]?.toIntOrNull()?.coerceAtLeast(1)
-            val until = parts["UNTIL"]?.let { IcsDateTime.parse(it, null, tz)?.millis }
+            // UNTIL is inclusive. A date-only UNTIL (e.g. UNTIL=20240605) covers the
+            // whole day, not just midnight at its start.
+            val until = parts["UNTIL"]?.let { raw ->
+                val parsed = IcsDateTime.parse(raw, null, tz) ?: return@let null
+                if (parsed.isDate) WeekLogic.addDays(parsed.millis, 1, tz) - 1 else parsed.millis
+            }
+            // Ordinal BYDAY values (e.g. 2MO, -1SU) are not supported and fall back to
+            // the base pattern instead of silently matching every weekday.
             val byDay = parts["BYDAY"]
                 ?.split(',')
-                ?.mapNotNull { DAY_CODES[it.trim().uppercase().takeLast(2)] }
+                ?.map { it.trim().uppercase() }
+                ?.filter { it.length >= 2 }
+                ?.takeIf { tokens -> tokens.none { it.length > 2 } }
+                ?.mapNotNull { DAY_CODES[it.takeLast(2)] }
                 ?.toSet()
                 ?.takeIf { it.isNotEmpty() }
             val byMonthDay = parts["BYMONTHDAY"]
