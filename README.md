@@ -4,8 +4,7 @@
 
 A lightweight Android calendar that syncs **read/write** with a self-hosted
 [Radicale](https://radicale.org/) CalDAV server — no third-party sync app needed. It also runs on
-an old phone as an always-on desk display. (`applicationId` stays `com.deskcal`, so sideloaded
-installs update in place.)
+an old phone as an always-on desk display.
 
 ## Features
 
