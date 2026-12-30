@@ -120,60 +120,74 @@ class CalDavClient private constructor(
         rangeEnd: Long,
     ): List<String> = withContext(Dispatchers.IO) {
         val body = calendarQueryBody(rangeStart, rangeEnd).toRequestBody(XML_MEDIA_TYPE)
-        var currentUrl = calendarUrl
-        var redirects = 0
-        var xml = ""
-        while (true) {
-            val request = newRequest(currentUrl)
-                .method("REPORT", body)
-                .header("Depth", "1")
-                .build()
-            val (code, location, text) = executeRaw(request)
-            if (code == 207 || code == 200) {
-                xml = text
-                break
-            }
-            if (code in 300..399 && redirects < MAX_REDIRECTS) {
-                val target = location?.let { currentUrl.resolve(it) }
-                if (target == null) {
-                    throw CalDavException.HttpError(code, "Redirect without valid location (HTTP $code)")
-                }
-                currentUrl = target
-                redirects++
-                continue
-            }
-            throw httpError(code, currentUrl)
-        }
-        val doc = try {
-            parseXml(xml)
-        } catch (e: Exception) {
-            throw CalDavException.Parse("Invalid XML in REPORT response: ${e.message}")
-        }
+        val doc = parseReport(report(calendarUrl, body))
         doc.descendantElements("response").mapNotNull { response ->
             response.descendantText("calendar-data")?.trim()?.takeIf { it.isNotBlank() }
         }
     }
 
-    suspend fun getEvent(calendarUrl: HttpUrl, uid: String): String? {
-        val (code, _, text) = davRequest(eventUrl(calendarUrl, uid), "GET", null)
+    /**
+     * All event resources of a calendar as UID -> absolute URL (from a calendar-query
+     * REPORT without time-range). Used to address events by their real href instead of
+     * a guessed `<uid>.ics` filename: a PUT to a fresh filename whose UID already exists
+     * in the collection is rejected by Radicale with 409 (CALDAV:no-uid-conflict).
+     */
+    suspend fun listEventHrefs(calendarUrl: HttpUrl): Map<String, HttpUrl> =
+        withContext(Dispatchers.IO) {
+            val body = CALENDAR_QUERY_ALL_BODY.toRequestBody(XML_MEDIA_TYPE)
+            val doc = parseReport(report(calendarUrl, body))
+            parseEventHrefs(doc, calendarUrl)
+        }
+
+    private fun parseReport(xml: String): org.w3c.dom.Document = try {
+        parseXml(xml)
+    } catch (e: Exception) {
+        throw CalDavException.Parse("Invalid XML in REPORT response: ${e.message}")
+    }
+
+    private suspend fun report(calendarUrl: HttpUrl, body: RequestBody): String =
+        withContext(Dispatchers.IO) {
+            var currentUrl = calendarUrl
+            var redirects = 0
+            while (true) {
+                val request = newRequest(currentUrl)
+                    .method("REPORT", body)
+                    .header("Depth", "1")
+                    .build()
+                val (code, location, text) = executeRaw(request)
+                if (code == 207 || code == 200) return@withContext text
+                if (code in 300..399 && redirects < MAX_REDIRECTS) {
+                    val target = location?.let { currentUrl.resolve(it) }
+                    if (target == null) {
+                        throw CalDavException.HttpError(code, "Redirect without valid location (HTTP $code)")
+                    }
+                    currentUrl = target
+                    redirects++
+                    continue
+                }
+                throw httpError(code, currentUrl)
+            }
+        }
+
+    suspend fun getEvent(eventUrl: HttpUrl): String? {
+        val (code, _, text) = davRequest(eventUrl, "GET", null)
         return if (code == 200) text else null
     }
 
-    suspend fun putEvent(calendarUrl: HttpUrl, uid: String, ics: String, create: Boolean) {
-        val url = eventUrl(calendarUrl, uid)
+    suspend fun putEvent(eventUrl: HttpUrl, ics: String, create: Boolean) {
         val body = ics.toRequestBody(CALENDAR_MEDIA_TYPE)
         val headers = if (create) mapOf("If-None-Match" to "*") else emptyMap()
-        val (code, _, _) = davRequest(url, "PUT", body, headers)
-        if (code !in listOf(200, 201, 204)) throw httpError(code, url)
+        val (code, _, _) = davRequest(eventUrl, "PUT", body, headers)
+        if (code !in listOf(200, 201, 204)) throw httpError(code, eventUrl)
     }
 
-    suspend fun deleteEvent(calendarUrl: HttpUrl, uid: String) {
-        val url = eventUrl(calendarUrl, uid)
-        val (code, _, _) = davRequest(url, "DELETE", null)
-        if (code !in listOf(200, 204)) throw httpError(code, url)
+    suspend fun deleteEvent(eventUrl: HttpUrl) {
+        val (code, _, _) = davRequest(eventUrl, "DELETE", null)
+        if (code !in listOf(200, 204)) throw httpError(code, eventUrl)
     }
 
-    private fun eventUrl(calendarUrl: HttpUrl, uid: String): HttpUrl =
+    /** Fallback resource name for a new event: `<calendar>/<uid>.ics`. */
+    fun eventUrl(calendarUrl: HttpUrl, uid: String): HttpUrl =
         calendarUrl.newBuilder().addPathSegment("$uid.ics").build()
 
     private suspend fun davRequest(
@@ -290,6 +304,13 @@ class CalDavClient private constructor(
                 """<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">""" +
                 """<D:prop><D:current-user-principal/><C:calendar-home-set/>""" +
                 """<D:resourcetype/><D:displayname/></D:prop></D:propfind>"""
+
+        private const val CALENDAR_QUERY_ALL_BODY =
+            """<?xml version=\"1.0\" encoding=\"utf-8\"?>""" +
+                """<C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">""" +
+                """<D:prop><D:getetag/><C:calendar-data/></D:prop>""" +
+                """<C:filter><C:comp-filter name=\"VCALENDAR\"><C:comp-filter name=\"VEVENT\"/>""" +
+                """</C:comp-filter></C:filter></C:calendar-query>"""
 
         fun calendarQueryBody(rangeStart: Long, rangeEnd: Long): String {
             val start = icalUtc(rangeStart)

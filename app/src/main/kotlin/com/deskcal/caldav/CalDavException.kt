@@ -42,7 +42,12 @@ sealed class CalDavException(message: String) : Exception(message) {
                 is Tls -> c.message ?: "TLS error"
                 is Auth -> "Wrong username or password (HTTP 401/403)."
                 is NotFound -> "Not found on the server: ${c.message}"
-                is HttpError -> "Server returned HTTP ${c.code}: ${c.message}"
+                is HttpError -> if (c.code == 409) {
+                    "Server returned HTTP 409 (conflict — the event already exists under a " +
+                        "different address on the server): ${c.message}"
+                } else {
+                    "Server returned HTTP ${c.code}: ${c.message}"
+                }
                 is Parse -> "Could not parse the server response: ${c.message}"
             }
         }

@@ -110,6 +110,66 @@ class XmlDavTest {
     }
 
     @Test
+    fun mapsEventUidsToTheirRealHrefs() {
+        val report = """
+            <?xml version='1.0' encoding='utf-8'?>
+            <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+              <D:response>
+                <D:href>/alice/personal/</D:href>
+                <D:propstat>
+                  <D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+              <D:response>
+                <D:href>/alice/personal/9f2c-random-name.ics</D:href>
+                <D:propstat>
+                  <D:prop><C:calendar-data>BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//test//EN
+            BEGIN:VEVENT
+            UID:real-uid-1
+            DTSTART:20240610T090000Z
+            SUMMARY:Standup
+            END:VEVENT
+            END:VCALENDAR</C:calendar-data></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+              <D:response>
+                <D:href>/alice/personal/other.ics</D:href>
+                <D:propstat>
+                  <D:prop><C:calendar-data>BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//test//EN
+            BEGIN:VEVENT
+            UID:real-uid-2
+            DTSTART:20240611T090000Z
+            SUMMARY:Review
+            END:VEVENT
+            END:VCALENDAR</C:calendar-data></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+            </D:multistatus>
+        """.trimIndent()
+        val doc = parseXml(report)
+        val base = "https://cal.example.com".toHttpUrl()
+        val hrefs = parseEventHrefs(doc, base)
+        // hrefs are resolved against the calendar URL, not guessed from the UID
+        assertEquals(
+            "https://cal.example.com/alice/personal/9f2c-random-name.ics",
+            hrefs["real-uid-1"].toString(),
+        )
+        assertEquals(
+            "https://cal.example.com/alice/personal/other.ics",
+            hrefs["real-uid-2"].toString(),
+        )
+        assertEquals(2, hrefs.size)
+        assertTrue(!hrefs.containsKey("missing"))
+    }
+
+    @Test
     fun extractsCalendarDataFromReportResponse() {
         val report = """
             <?xml version='1.0' encoding='utf-8'?>

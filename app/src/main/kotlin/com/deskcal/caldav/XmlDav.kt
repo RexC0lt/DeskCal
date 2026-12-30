@@ -1,5 +1,6 @@
 package com.deskcal.caldav
 
+import com.deskcal.ical.IcsParser
 import okhttp3.HttpUrl
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -60,6 +61,27 @@ fun Element.descendantText(localName: String): String? =
 fun extractPropHref(doc: Document, propLocalName: String): String? {
     val prop = doc.descendantElements(propLocalName).firstOrNull() ?: return null
     return prop.descendantElements("href").firstOrNull()?.textContent?.trim()
+}
+
+/**
+ * Maps event UID -> absolute resource URL from a calendar-query REPORT response.
+ * Servers are free to name event resources anything (not necessarily `<uid>.ics`),
+ * so writes must target the href the server reported, not a guessed filename —
+ * otherwise Radicale answers 409 (CALDAV:no-uid-conflict) when the PUT would create
+ * a second resource with an existing UID.
+ */
+fun parseEventHrefs(doc: Document, baseUrl: HttpUrl): Map<String, HttpUrl> {
+    val map = LinkedHashMap<String, HttpUrl>()
+    for (response in doc.descendantElements("response")) {
+        val href = response.childElements("href").firstOrNull()?.textContent?.trim().orEmpty()
+        val data = response.descendantText("calendar-data")?.trim().orEmpty()
+        if (href.isEmpty() || data.isEmpty()) continue
+        val url = baseUrl.resolve(href) ?: continue
+        for (event in IcsParser.parseCalendar(data)) {
+            if (event.uid.isNotBlank()) map.putIfAbsent(event.uid, url)
+        }
+    }
+    return map
 }
 
 fun parseCalendarCollections(doc: Document, homeUrl: HttpUrl): List<DiscoveredCalendar> {
