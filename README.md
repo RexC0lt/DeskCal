@@ -10,7 +10,8 @@ an old phone as an always-on desk display.
 
 - Week, agenda and **month** views — switchable from the top bar; search, event reminders,
   pull-to-refresh and periodic sync with a local Room cache (works offline).
-- Create, edit, delete and move events directly on the server (CalDAV `PUT`/`DELETE`).
+- Create, edit, delete and move events — including **multi-day** events — directly on the server
+  (CalDAV `PUT`/`DELETE`).
 - First-run wizard with live connection test; credentials in EncryptedSharedPreferences; optional
   self-signed-cert trust; desk mode (keep-screen-on, night dimming, launch on boot, burn-in shift).
 - minSdk 24, Jetpack Compose Material 3, OkHttp + ical4j, fully unit-tested date/ICS logic.

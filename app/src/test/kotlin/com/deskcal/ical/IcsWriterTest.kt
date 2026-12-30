@@ -79,6 +79,32 @@ class IcsWriterTest {
     }
 
     @Test
+    fun multiDayAllDayEventRoundTrips() {
+        // 24-26 June 2024, all day: DTEND is exclusive -> 27 June.
+        val start = millis(2024, 6, 24, 0, 0)
+        val end = millis(2024, 6, 27, 0, 0)
+        val ics = IcsWriter.buildEvent("uid-7", "Offsite", "", "", start, end, allDay = true, tz = tz)
+        assertTrue(ics.contains("DTSTART;VALUE=DATE:20240624"))
+        assertTrue(ics.contains("DTEND;VALUE=DATE:20240627"))
+        val parsed = IcsParser.parseCalendar(ics, tz).single()
+        assertTrue(parsed.allDay)
+        assertEquals(start, parsed.startMillis)
+        assertEquals(end, parsed.endMillis)
+    }
+
+    @Test
+    fun multiDayTimedEventRoundTrips() {
+        // Conference: 12 June 09:00 -> 14 June 17:00 local.
+        val start = millis(2024, 6, 12, 9, 0)
+        val end = millis(2024, 6, 14, 17, 0)
+        val ics = IcsWriter.buildEvent("uid-8", "Conference", "", "", start, end, allDay = false, tz = tz)
+        val parsed = IcsParser.parseCalendar(ics, tz).single()
+        assertEquals(false, parsed.allDay)
+        assertEquals(start, parsed.startMillis)
+        assertEquals(end, parsed.endMillis)
+    }
+
+    @Test
     fun extraLinesKeepRecurrenceOnUpdate() {
         val start = millis(2024, 6, 12, 9, 0)
         val end = millis(2024, 6, 12, 10, 0)

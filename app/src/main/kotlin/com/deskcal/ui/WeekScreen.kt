@@ -344,6 +344,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             calendars = calendars,
             defaultCalendarPath = state.settings.selectedCalendars.firstOrNull().orEmpty(),
             now = state.now,
+            hour24 = state.settings.timeFormat24h,
             error = actionError,
             onDismiss = { newEventDay = null },
             onSave = { calendarPath, title, description, location, start, end, allDay ->
@@ -360,6 +361,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
             calendars = calendars,
             defaultCalendarPath = ev.calendarPath,
             now = state.now,
+            hour24 = state.settings.timeFormat24h,
             error = actionError,
             onDismiss = { editingEvent = null },
             onSave = { calendarPath, title, description, location, start, end, allDay ->
@@ -463,6 +465,7 @@ private fun EventFormDialog(
     calendars: List<CalendarEntity>,
     defaultCalendarPath: String,
     now: Long,
+    hour24: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onSave: (calendarPath: String, title: String, description: String, location: String, start: Long, end: Long, allDay: Boolean) -> Unit,
@@ -474,12 +477,28 @@ private fun EventFormDialog(
     var dateText by remember(initialDay) {
         mutableStateOf(TimeFormat.formatDate(if (initial != null) initial.startMillis else initialDay))
     }
+    var endDateText by remember(initial, initialDay) {
+        mutableStateOf(
+            if (initial != null) {
+                if (initial.allDay) {
+                    // DTEND of an all-day event is exclusive (next-day midnight).
+                    TimeFormat.formatDate(WeekLogic.addDays(WeekLogic.dayStart(initial.endMillis), -1))
+                } else {
+                    TimeFormat.formatDate(initial.endMillis)
+                }
+            } else {
+                TimeFormat.formatDate(initialDay)
+            },
+        )
+    }
     var locationText by remember(initial) { mutableStateOf(initial?.location.orEmpty()) }
     var descriptionText by remember(initial) { mutableStateOf(initial?.description.orEmpty()) }
     var allDay by remember(initial) { mutableStateOf(initial?.allDay ?: false) }
-    val defaultStart = remember(now) { TimeFormat.time(if (initial != null) initial.startMillis else now, true) }
-    val defaultEnd = remember(now) {
-        TimeFormat.time(if (initial != null) initial.endMillis else now + 3_600_000L, true)
+    val defaultStart = remember(now, hour24) {
+        TimeFormat.time(if (initial != null) initial.startMillis else now, hour24)
+    }
+    val defaultEnd = remember(now, hour24) {
+        TimeFormat.time(if (initial != null) initial.endMillis else now + 3_600_000L, hour24)
     }
     var startText by remember(initial) { mutableStateOf(defaultStart) }
     var endText by remember(initial) { mutableStateOf(defaultEnd) }
@@ -513,7 +532,14 @@ private fun EventFormDialog(
                 OutlinedTextField(
                     value = dateText,
                     onValueChange = { dateText = it },
-                    label = { Text("Date (yyyy-MM-dd)") },
+                    label = { Text("Start date (yyyy-MM-dd)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = endDateText,
+                    onValueChange = { endDateText = it },
+                    label = { Text("End date (yyyy-MM-dd) \u2014 same day for a single-day event") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -580,25 +606,40 @@ private fun EventFormDialog(
                 }
                 val baseDay = TimeFormat.parseDate(dateText)
                 if (baseDay == null) {
-                    localError = "Enter a valid date (yyyy-MM-dd)"
+                    localError = "Enter a valid start date (yyyy-MM-dd)"
+                    return@TextButton
+                }
+                val endDay = TimeFormat.parseDate(endDateText)
+                if (endDay == null) {
+                    localError = "Enter a valid end date (yyyy-MM-dd)"
+                    return@TextButton
+                }
+                if (endDay < baseDay) {
+                    localError = "End date is before the start date"
                     return@TextButton
                 }
                 val start: Long
                 val end: Long
                 if (allDay) {
+                    // Multi-day all-day event: DTEND is exclusive, so it is the day
+                    // after the last day the user picked.
                     start = baseDay
-                    end = WeekLogic.addDays(baseDay, 1)
+                    end = WeekLogic.addDays(endDay, 1)
                 } else {
                     val s = TimeFormat.parseHourMinute(startText)
                     val e = TimeFormat.parseHourMinute(endText)
-                    if (s == null || e == null || e <= s) {
-                        localError = "Enter valid times (HH:mm), end after start"
+                    if (s == null || e == null) {
+                        localError = "Enter valid times (HH:mm)"
                         return@TextButton
                     }
                     // Resolve local wall-clock times in the current timezone; adding
                     // minutes to midnight is wrong on DST change days.
                     start = TimeFormat.combineDayMinutes(baseDay, s)
-                    end = TimeFormat.combineDayMinutes(baseDay, e)
+                    end = TimeFormat.combineDayMinutes(endDay, e)
+                    if (end <= start) {
+                        localError = "End must be after the start"
+                        return@TextButton
+                    }
                 }
                 onSave(selectedCalendar, titleText.trim(), descriptionText.trim(), locationText.trim(), start, end, allDay)
             }) {

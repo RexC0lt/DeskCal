@@ -25,9 +25,28 @@ object TimeFormat {
         hour24: Boolean,
         tz: TimeZone = TimeZone.getDefault(),
     ): String {
-        if (allDay) return "All day"
+        if (allDay) return allDayRange(startMillis, endMillis, tz)
         val start = time(startMillis, hour24, tz)
         return if (endMillis <= startMillis) start else "$start – ${time(endMillis, hour24, tz)}"
+    }
+
+    /**
+     * Label for an all-day event. [endMillis] is exclusive (next-day midnight), so a
+     * single-day event ends at the midnight after its start day. Multi-day events get
+     * their day span appended, e.g. "All day, 24 Dec – 26 Dec 2026".
+     */
+    fun allDayRange(startMillis: Long, endMillis: Long, tz: TimeZone = TimeZone.getDefault()): String {
+        val startDay = WeekLogic.dayStart(startMillis, tz)
+        val lastDay = WeekLogic.addDays(WeekLogic.dayStart(endMillis, tz), -1, tz)
+        if (lastDay <= startDay) return "All day"
+        val dayFmt = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }
+        val fullFmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).apply { timeZone = tz }
+        val startStr = if (sameYear(startDay, lastDay, tz)) {
+            dayFmt.format(Date(startDay))
+        } else {
+            fullFmt.format(Date(startDay))
+        }
+        return "All day, $startStr – ${fullFmt.format(Date(lastDay))}"
     }
 
     fun dayHeader(dayMillis: Long, tz: TimeZone = TimeZone.getDefault()): String =
