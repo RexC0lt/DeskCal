@@ -248,6 +248,32 @@ class DeskCalRepository(
         return found ?: client.eventUrl(calendarUrl, uid)
     }
 
+    /**
+     * After a PUT, GET the resource back and confirm the server really stores the edited
+     * event. A 2xx that does not persist (or writes somewhere else) would otherwise be
+     * invisible: the form is already closed and the next sync would show the old entry.
+     */
+    private suspend fun verifyPersisted(
+        client: CalDavClient,
+        url: HttpUrl,
+        uid: String,
+        expectedTitle: String,
+    ) {
+        val back = try {
+            client.getEvent(url)
+        } catch (_: Throwable) {
+            null
+        }
+        val parsed = back
+            ?.let { runCatching { IcsParser.parseCalendar(it).firstOrNull { e -> e.uid == uid } }.getOrNull() }
+        if (parsed == null || parsed.title != expectedTitle) {
+            throw CalDavException.HttpError(
+                -2,
+                "Server did not persist the change (read-back mismatch for UID $uid at $url)",
+            )
+        }
+    }
+
     suspend fun createEvent(
         calendarPath: String,
         title: String,
@@ -337,9 +363,11 @@ class DeskCalRepository(
             }
             val targetUrl = targetFound ?: client.eventUrl(targetCalUrl, uid)
             client.putEvent(targetUrl, ics, create = targetFound == null)
+            verifyPersisted(client, targetUrl, uid, title.ifBlank { "(No title)" })
             client.deleteEvent(sourceUrl)
         } else {
             client.putEvent(sourceUrl, ics, create = false)
+            verifyPersisted(client, sourceUrl, uid, title.ifBlank { "(No title)" })
         }
         syncNow(force = true)
     }

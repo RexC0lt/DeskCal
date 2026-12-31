@@ -116,6 +116,12 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
+    LaunchedEffect(actionError) {
+        if (actionError != null) {
+            delay(12_000)
+            viewModel.clearActionError()
+        }
+    }
     val calendars by viewModel.calendars.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
@@ -316,6 +322,7 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     state = state,
                     weather = weather,
+                    actionError = actionError,
                 )
             }
         }
@@ -966,7 +973,12 @@ private fun EventRow(event: EventUi, hour24: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weather: WeatherInfo? = null) {
+private fun StatusLine(
+    modifier: Modifier = Modifier,
+    state: WeekUiState,
+    weather: WeatherInfo? = null,
+    actionError: String? = null,
+) {
     val s = state.settings
     val nextSync = if (s.lastSyncAt > 0) {
         s.lastSyncAt + s.refreshIntervalMinutes * 60_000L
@@ -974,6 +986,9 @@ private fun StatusLine(modifier: Modifier = Modifier, state: WeekUiState, weathe
         0L
     }
     val (statusText, statusColor) = when {
+        // Create/edit/delete errors must be visible even though the form dialog
+        // is already dismissed when the async action fails.
+        actionError != null -> "Save failed: $actionError" to DeskCalErrorInverse
         !state.online -> "Offline — showing cached data" to DeskCalInkInverseMuted
         state.syncStatus is SyncStatus.Syncing -> "Syncing…" to DeskCalPrimaryLight
         state.syncStatus is SyncStatus.Error -> "Sync error: ${state.syncStatus.message}" to DeskCalErrorInverse

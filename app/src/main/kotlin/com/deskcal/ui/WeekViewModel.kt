@@ -208,6 +208,10 @@ class WeekViewModel(
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
+    fun clearActionError() {
+        _actionError.value = null
+    }
+
     val calendars: StateFlow<List<CalendarEntity>> =
         repository.observeCalendars().stateIn(
             scope = viewModelScope,
