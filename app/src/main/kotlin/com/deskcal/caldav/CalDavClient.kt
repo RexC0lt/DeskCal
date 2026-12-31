@@ -167,6 +167,9 @@ class CalDavClient private constructor(
                 }
                 throw httpError(code, currentUrl)
             }
+            // The while(true) loop never falls through; this only satisfies the compiler.
+            @Suppress("UNREACHABLE_CODE")
+            throw CalDavException.HttpError(-1, "unreachable")
         }
 
     suspend fun getEvent(eventUrl: HttpUrl): String? {
