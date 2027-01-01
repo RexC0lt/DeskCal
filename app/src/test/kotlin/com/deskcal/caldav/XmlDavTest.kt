@@ -170,6 +170,17 @@ class XmlDavTest {
     }
 
     @Test
+    fun listsChildHrefsExcludingTheCollectionItself() {
+        val doc = parseXml(multistatus)
+        val base = "https://cal.example.com/alice/".toHttpUrl()
+        val hrefs = parseCollectionHrefs(doc, base).map { it.toString() }
+        assertTrue(hrefs.contains("https://cal.example.com/alice/personal/"))
+        assertTrue(hrefs.contains("https://cal.example.com/alice/work/"))
+        assertTrue(hrefs.contains("https://cal.example.com/alice/notes.txt"))
+        assertTrue(!hrefs.contains("https://cal.example.com/alice/"))
+    }
+
+    @Test
     fun extractsCalendarDataFromReportResponse() {
         val report = """
             <?xml version='1.0' encoding='utf-8'?>

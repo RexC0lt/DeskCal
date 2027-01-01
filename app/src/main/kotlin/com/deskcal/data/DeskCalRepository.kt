@@ -239,13 +239,40 @@ class DeskCalRepository(
         client: CalDavClient,
         calendarUrl: HttpUrl,
         uid: String,
-    ): HttpUrl {
-        val found = try {
-            client.listEventHrefs(calendarUrl)[uid]
+    ): HttpUrl = findEventUrl(client, calendarUrl, uid) ?: client.eventUrl(calendarUrl, uid)
+
+    /**
+     * Locates the real resource URL of [uid] inside [calendarUrl], or null. Fast path:
+     * one calendar-query REPORT returns href + calendar-data together. Fallback: PROPFIND the
+     * collection for all child hrefs, GET each and match the parsed UID (robust even if the
+     * REPORT shape differs between server versions).
+     */
+    private suspend fun findEventUrl(
+        client: CalDavClient,
+        calendarUrl: HttpUrl,
+        uid: String,
+    ): HttpUrl? {
+        try {
+            client.listEventHrefs(calendarUrl)[uid]?.let { return it }
         } catch (_: Throwable) {
-            null
         }
-        return found ?: client.eventUrl(calendarUrl, uid)
+        val hrefs = try {
+            client.listCollectionHrefs(calendarUrl)
+        } catch (_: Throwable) {
+            return null
+        }
+        for (href in hrefs) {
+            val body = try {
+                client.getEvent(href)
+            } catch (_: Throwable) {
+                null
+            } ?: continue
+            val match = runCatching {
+                IcsParser.parseCalendar(body).firstOrNull { it.uid == uid }
+            }.getOrNull()
+            if (match != null) return href
+        }
+        return null
     }
 
     /**
@@ -290,11 +317,7 @@ class DeskCalRepository(
         )
         val calendarUrl = calendarUrlFor(calendarPath)
         // If a stale resource with this UID somehow exists, overwrite it instead of 409ing.
-        val existing = try {
-            client.listEventHrefs(calendarUrl)[uid]
-        } catch (_: Throwable) {
-            null
-        }
+        val existing = findEventUrl(client, calendarUrl, uid)
         client.putEvent(existing ?: client.eventUrl(calendarUrl, uid), ics, create = existing == null)
         syncNow(force = true)
     }
@@ -356,18 +379,25 @@ class DeskCalRepository(
             // old resource, so a failed PUT cannot lose the event. If the target already
             // holds a resource with this UID, overwrite it instead of 409ing.
             val targetCalUrl = calendarUrlFor(targetCalendarPath)
-            val targetFound = try {
-                client.listEventHrefs(targetCalUrl)[uid]
-            } catch (_: Throwable) {
-                null
-            }
+            val targetFound = findEventUrl(client, targetCalUrl, uid)
             val targetUrl = targetFound ?: client.eventUrl(targetCalUrl, uid)
             client.putEvent(targetUrl, ics, create = targetFound == null)
             verifyPersisted(client, targetUrl, uid, title.ifBlank { "(No title)" })
             client.deleteEvent(sourceUrl)
         } else {
-            client.putEvent(sourceUrl, ics, create = false)
-            verifyPersisted(client, sourceUrl, uid, title.ifBlank { "(No title)" })
+            val writtenUrl = try {
+                client.putEvent(sourceUrl, ics, create = false)
+                sourceUrl
+            } catch (e: CalDavException.HttpError) {
+                // 409 no-uid-conflict: the URL we addressed is not the resource that
+                // holds this UID. Find the real href and retry the overwrite once.
+                if (e.code != 409) throw e
+                val real = findEventUrl(client, sourceCalUrl, uid)
+                if (real == null || real == sourceUrl) throw e
+                client.putEvent(real, ics, create = false)
+                real
+            }
+            verifyPersisted(client, writtenUrl, uid, title.ifBlank { "(No title)" })
         }
         syncNow(force = true)
     }
@@ -375,7 +405,7 @@ class DeskCalRepository(
     suspend fun deleteEvent(uid: String, calendarPath: String): Result<Unit> = runCatching {
         val client = clientFactory(settings.settingsFlow.value)
         val calUrl = calendarUrlFor(calendarPath)
-        client.deleteEvent(resolveEventUrl(client, calUrl, uid))
+        client.deleteEvent(findEventUrl(client, calUrl, uid) ?: client.eventUrl(calUrl, uid))
         syncNow(force = true)
     }
 }

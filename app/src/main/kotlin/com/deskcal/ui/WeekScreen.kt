@@ -116,12 +116,6 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weather by viewModel.weather.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
-    LaunchedEffect(actionError) {
-        if (actionError != null) {
-            delay(12_000)
-            viewModel.clearActionError()
-        }
-    }
     val calendars by viewModel.calendars.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(initialPage = WeekViewModel.CENTER_PAGE) { WeekViewModel.PAGE_COUNT }
 
@@ -376,6 +370,18 @@ fun WeekScreen(viewModel: WeekViewModel, onOpenSettings: () -> Unit) {
                 viewModel.updateExistingEvent(
                     ev.uid, ev.calendarPath, calendarPath, title, description, location, start, end, allDay,
                 )
+            },
+        )
+    }
+    // The form is already closed when the async action fails, so show the full error
+    // (incl. the failing URL) in a dialog instead of only the truncated status line.
+    if (actionError != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearActionError() },
+            title = { Text("Action failed") },
+            text = { Text(actionError!!, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearActionError() }) { Text("OK") }
             },
         )
     }

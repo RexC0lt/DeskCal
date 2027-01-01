@@ -84,6 +84,21 @@ fun parseEventHrefs(doc: Document, baseUrl: HttpUrl): Map<String, HttpUrl> {
     return map
 }
 
+/**
+ * All child resource hrefs of a collection PROPFIND (Depth 1), resolved against
+ * [collectionUrl], excluding the collection itself. Used to locate an event's real
+ * resource URL by scanning when a REPORT-based lookup misses.
+ */
+fun parseCollectionHrefs(doc: Document, collectionUrl: HttpUrl): List<HttpUrl> {
+    val selfPath = collectionUrl.encodedPath.trimEnd('/')
+    return doc.descendantElements("response").mapNotNull { response ->
+        val href = response.childElements("href").firstOrNull()?.textContent?.trim().orEmpty()
+        if (href.isEmpty()) return@mapNotNull null
+        val url = collectionUrl.resolve(href) ?: return@mapNotNull null
+        if (url.encodedPath.trimEnd('/') == selfPath) null else url
+    }
+}
+
 fun parseCalendarCollections(doc: Document, homeUrl: HttpUrl): List<DiscoveredCalendar> {
     val homePath = homeUrl.encodedPath.trimEnd('/')
     return doc.descendantElements("response").mapNotNull { response ->

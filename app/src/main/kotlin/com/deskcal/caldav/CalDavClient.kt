@@ -139,6 +139,12 @@ class CalDavClient private constructor(
             parseEventHrefs(doc, calendarUrl)
         }
 
+    /** Child resource URLs of a collection (PROPFIND Depth 1), without the collection itself. */
+    suspend fun listCollectionHrefs(collectionUrl: HttpUrl): List<HttpUrl> =
+        withContext(Dispatchers.IO) {
+            parseCollectionHrefs(propfind(collectionUrl, depth = 1), collectionUrl)
+        }
+
     private fun parseReport(xml: String): org.w3c.dom.Document = try {
         parseXml(xml)
     } catch (e: Exception) {
