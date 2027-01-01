@@ -31,14 +31,15 @@ class AppContainer(context: Context) {
         CalDavClient.create(s.serverUrl, s.username, s.password, s.trustSelfSigned)
     }
 
-    val repository: DeskCalRepository = DeskCalRepository(settings, db, clientFactory, clock)
-
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    val syncScheduler: SyncScheduler = SyncScheduler(appScope, repository, settings)
 
     val reminderScheduler: ReminderScheduler =
         ReminderScheduler(appContext, db, settings, clock, appScope)
+
+    val repository: DeskCalRepository =
+        DeskCalRepository(settings, db, clientFactory, clock) { reminderScheduler.scheduleNext() }
+
+    val syncScheduler: SyncScheduler = SyncScheduler(appScope, repository, settings)
 
     fun weekViewModelFactory(): WeekViewModel.Factory = WeekViewModel.Factory(repository, settings, clock)
 }

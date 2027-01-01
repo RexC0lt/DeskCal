@@ -109,6 +109,7 @@ import com.deskcal.week.nowNext
 import com.deskcal.week.OccurrenceLike
 import com.deskcal.week.searchOccurrences
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
@@ -404,7 +405,7 @@ private fun NowNextBar(state: WeekUiState) {
                 NowNextItem(
                     label = "NOW",
                     event = ev,
-                    detail = "until ${TimeFormat.time(ev.endMillis, hour24)}",
+                    detail = if (ev.allDay) "all day" else "until ${TimeFormat.time(ev.endMillis, hour24)}",
                     color = DeskCalPrimaryLight,
                 )
             }
@@ -492,15 +493,21 @@ private fun EventFormDialog(
     }
     var endDateText by remember(initial, initialDay) {
         mutableStateOf(
-            if (initial != null) {
-                if (initial.allDay) {
+            when {
+                initial != null && initial.allDay -> {
                     // DTEND of an all-day event is exclusive (next-day midnight).
                     TimeFormat.formatDate(WeekLogic.addDays(WeekLogic.dayStart(initial.endMillis), -1))
-                } else {
-                    TimeFormat.formatDate(initial.endMillis)
                 }
-            } else {
-                TimeFormat.formatDate(initialDay)
+                initial != null -> TimeFormat.formatDate(initial.endMillis)
+                else -> {
+                    // New event: default end is one hour from now; if that crosses
+                    // midnight the end date is the next day (initialDay + 1).
+                    val cal = Calendar.getInstance().apply { timeInMillis = now }
+                    val endMinutes =
+                        cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) + 60
+                    val endDay = if (endMinutes >= 24 * 60) WeekLogic.addDays(initialDay, 1) else initialDay
+                    TimeFormat.formatDate(endDay)
+                }
             },
         )
     }
@@ -579,7 +586,23 @@ private fun EventFormDialog(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = allDay, onCheckedChange = { allDay = it })
+                    Switch(
+                        checked = allDay,
+                        onCheckedChange = { checked ->
+                            allDay = checked
+                            if (!checked && startText.trim() == endText.trim()) {
+                                // Switching an all-day event back to timed: give the end
+                                // a sensible default instead of 00:00–00:00.
+                                val s = TimeFormat.parseHourMinute(startText)
+                                if (s == null) {
+                                    startText = "09:00"
+                                    endText = "10:00"
+                                } else {
+                                    endText = TimeFormat.formatHourMinute(s + 60)
+                                }
+                            }
+                        },
+                    )
                     Spacer(Modifier.width(12.dp))
                     Text("All day", style = MaterialTheme.typography.bodyLarge)
                 }

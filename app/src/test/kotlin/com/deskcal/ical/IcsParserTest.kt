@@ -163,4 +163,39 @@ class IcsParserTest {
         assertEquals(30, end.get(Calendar.DAY_OF_MONTH))
         assertEquals(0, end.get(Calendar.HOUR_OF_DAY))
     }
+
+    @Test
+    fun recurrenceLinesExtractsRruleAndExdateFromResource() {
+        val ics = "BEGIN:VCALENDAR\r\n" +
+            "VERSION:2.0\r\n" +
+            "BEGIN:VEVENT\r\n" +
+            "UID:rec-lines@test\r\n" +
+            "DTSTART:20240603T080000Z\r\n" +
+            "RRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\n" +
+            "EXDATE:20240605T080000Z\r\n" +
+            "SUMMARY:Standup\r\n" +
+            "END:VEVENT\r\n" +
+            "END:VCALENDAR\r\n"
+        assertEquals(
+            listOf("RRULE:FREQ=WEEKLY;BYDAY=MO,WE", "EXDATE:20240605T080000Z"),
+            IcsParser.recurrenceLines(ics),
+        )
+    }
+
+    @Test
+    fun recurrenceLinesUnfoldsFoldedExdateAndIgnoresOtherProperties() {
+        val ics = "BEGIN:VCALENDAR\n" +
+            "BEGIN:VEVENT\n" +
+            "UID:folded@test\n" +
+            "SUMMARY:RRULE:not a rule\n" +
+            "rrule:FREQ=DAILY\n" +
+            "EXDATE:20240604T080000Z,\n" +
+            " 20240605T080000Z\n" +
+            "END:VEVENT\n" +
+            "END:VCALENDAR\n"
+        assertEquals(
+            listOf("rrule:FREQ=DAILY", "EXDATE:20240604T080000Z,20240605T080000Z"),
+            IcsParser.recurrenceLines(ics),
+        )
+    }
 }

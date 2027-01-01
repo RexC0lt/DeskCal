@@ -85,12 +85,13 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val title = inputData.getString("title") ?: "Event"
         val start = inputData.getLong("start", 0L)
-        showNotification(title, start)
-        (applicationContext as com.deskcal.DeskCalApp).container.reminderScheduler.scheduleNext()
+        val container = (applicationContext as com.deskcal.DeskCalApp).container
+        showNotification(title, start, container.settings.settingsFlow.value.timeFormat24h)
+        container.reminderScheduler.scheduleNext()
         return Result.success()
     }
 
-    private fun showNotification(title: String, start: Long) {
+    private fun showNotification(title: String, start: Long, hour24: Boolean) {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
@@ -107,12 +108,13 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(com.deskcal.R.drawable.ic_launcher)
             .setContentTitle("Upcoming: $title")
-            .setContentText("Starts at ${TimeFormat.time(start, true)}")
+            .setContentText("Starts at ${TimeFormat.time(start, hour24)}")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        nm.notify(title.hashCode(), notification)
+        // Include the start so two events with the same title do not overwrite each other.
+        nm.notify((title + start).hashCode(), notification)
     }
 
     companion object {

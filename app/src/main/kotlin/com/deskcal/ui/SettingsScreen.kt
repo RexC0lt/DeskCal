@@ -71,6 +71,13 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
     var username by remember(settings.username) { mutableStateOf(settings.username) }
     var password by remember(settings.password) { mutableStateOf(settings.password) }
     var trustSelfSigned by remember(settings.trustSelfSigned) { mutableStateOf(settings.trustSelfSigned) }
+    // Local text state for numeric fields: derive-and-ignore-invalid input (as the
+    // fields did before) makes them impossible to clear or type a decimal point.
+    var lookAheadText by remember { mutableStateOf(settings.lookAheadWeeks.toString()) }
+    var latitudeText by remember { mutableStateOf(settings.weatherLatitude.toString()) }
+    var longitudeText by remember { mutableStateOf(settings.weatherLongitude.toString()) }
+    var nightStartText by remember { mutableStateOf(settings.nightModeStartHour.toString()) }
+    var nightEndText by remember { mutableStateOf(settings.nightModeEndHour.toString()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageOk by remember { mutableStateOf(false) }
@@ -347,9 +354,10 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
             }
             item {
                 OutlinedTextField(
-                    value = settings.lookAheadWeeks.toString(),
+                    value = lookAheadText,
                     onValueChange = { v ->
-                        v.toIntOrNull()?.coerceIn(1, 52)?.let { save { copy(lookAheadWeeks = it) } }
+                        lookAheadText = v
+                        v.toIntOrNull()?.takeIf { it in 1..52 }?.let { save { copy(lookAheadWeeks = it) } }
                     },
                     label = { Text("Look-ahead (weeks)") },
                     singleLine = true,
@@ -371,9 +379,10 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = settings.weatherLatitude.toString(),
+                            value = latitudeText,
                             onValueChange = { v ->
-                                v.toDoubleOrNull()?.coerceIn(-90.0, 90.0)
+                                latitudeText = v
+                                v.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
                                     ?.let { save { copy(weatherLatitude = it) } }
                             },
                             label = { Text("Latitude") },
@@ -383,9 +392,10 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
-                            value = settings.weatherLongitude.toString(),
+                            value = longitudeText,
                             onValueChange = { v ->
-                                v.toDoubleOrNull()?.coerceIn(-180.0, 180.0)
+                                longitudeText = v
+                                v.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
                                     ?.let { save { copy(weatherLongitude = it) } }
                             },
                             label = { Text("Longitude") },
@@ -444,9 +454,10 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = settings.nightModeStartHour.toString(),
+                        value = nightStartText,
                         onValueChange = { v ->
-                            v.toIntOrNull()?.coerceIn(0, 23)?.let { save { copy(nightModeStartHour = it) } }
+                            nightStartText = v
+                            v.toIntOrNull()?.takeIf { it in 0..23 }?.let { save { copy(nightModeStartHour = it) } }
                         },
                         label = { Text("From hour") },
                         singleLine = true,
@@ -455,9 +466,10 @@ fun SettingsScreen(container: AppContainer, viewModel: WeekViewModel, onClose: (
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
-                        value = settings.nightModeEndHour.toString(),
+                        value = nightEndText,
                         onValueChange = { v ->
-                            v.toIntOrNull()?.coerceIn(0, 23)?.let { save { copy(nightModeEndHour = it) } }
+                            nightEndText = v
+                            v.toIntOrNull()?.takeIf { it in 0..23 }?.let { save { copy(nightModeEndHour = it) } }
                         },
                         label = { Text("To hour") },
                         singleLine = true,

@@ -36,7 +36,11 @@ object IcsDateTime {
         val d = core.substring(6, 8).toIntOrNull() ?: return false
         if (m !in 1..12 || d !in 1..31) return false
         cal.clear()
-        cal.set(y, m - 1, d, 0, 0, 0)
+        cal.set(y, m - 1, 1, 0, 0, 0)
+        // Reject impossible dates (e.g. 30 February) instead of letting the lenient
+        // Calendar roll them over into the next month.
+        if (d > cal.getActualMaximum(Calendar.DAY_OF_MONTH)) return false
+        cal.set(Calendar.DAY_OF_MONTH, d)
         return true
     }
 
@@ -49,7 +53,9 @@ object IcsDateTime {
         val s = core.substring(13, 15).toIntOrNull() ?: return false
         if (mo !in 1..12 || d !in 1..31 || h > 23 || mi > 59 || s > 60) return false
         cal.clear()
-        cal.set(y, mo - 1, d, h, mi, s)
+        cal.set(y, mo - 1, 1, h, mi, s)
+        if (d > cal.getActualMaximum(Calendar.DAY_OF_MONTH)) return false
+        cal.set(Calendar.DAY_OF_MONTH, d)
         return true
     }
 

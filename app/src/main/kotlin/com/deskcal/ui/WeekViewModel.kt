@@ -17,12 +17,14 @@ import com.deskcal.week.WeekLogic
 import com.deskcal.week.addMonths
 import com.deskcal.week.monthStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -59,54 +61,68 @@ class WeekViewModel(
 
     val weather: StateFlow<WeatherInfo?> = _weather.asStateFlow()
 
+    /** Everything that determines which slice of the DB is visible. */
+    private data class ViewScheme(
+        val displayed: Long,
+        val month: Long,
+        val current: Long,
+        val rangeStart: Long,
+        val rangeEnd: Long,
+    )
+
+    private val scheme: Flow<ViewScheme> =
+        combine(
+            _displayedWeek,
+            _displayedMonth,
+            _currentWeek,
+            settingsRepo.settingsFlow,
+        ) { displayed, month, current, s ->
+            val (rangeStart, rangeEnd) = if (s.viewMode == "month") {
+                // cover the whole month grid incl. the padding days of the edge weeks
+                WeekLogic.addDays(month, -7) to WeekLogic.addDays(addMonths(month, 1), 7)
+            } else {
+                // Cover the visible week as well as the current week (NOW/NEXT bar).
+                val firstWeek = minOf(displayed, current)
+                val lastWeek = maxOf(displayed, current)
+                WeekLogic.addWeeks(firstWeek, -8) to WeekLogic.addWeeks(lastWeek, s.lookAheadWeeks + 4)
+            }
+            ViewScheme(displayed, month, current, rangeStart, rangeEnd)
+        }.distinctUntilChanged()
+
     val uiState: StateFlow<WeekUiState> =
         combine(
-            combine(repository.syncStatus, repository.online) { sync, online -> sync to online },
-            _displayedWeek,
-            _currentWeek,
+            // Re-query Room only when the visible range actually changes, not on every
+            // 15 s clock tick.
+            scheme.flatMapLatest { sc ->
+                repository.observeRange(sc.rangeStart, sc.rangeEnd).map { occurrences -> sc to occurrences }
+            },
             _now,
-            combine(_displayedMonth, settingsRepo.settingsFlow) { month, settings -> month to settings },
-        ) { (sync, online), displayed, current, now, monthAndSettings ->
-            val (month, settings) = monthAndSettings
-            Inputs(displayed, month, current, now, settings, sync, online)
-        }
-            .flatMapLatest { t ->
-                val s = t.settings
-                val (rangeStart, rangeEnd) = if (s.viewMode == "month") {
-                    // cover the whole month grid incl. the padding days of the edge weeks
-                    WeekLogic.addDays(t.displayedMonth, -7) to
-                        WeekLogic.addDays(addMonths(t.displayedMonth, 1), 7)
-                } else {
-                    // Cover the visible week as well as the current week (NOW/NEXT bar).
-                    val firstWeek = minOf(t.displayed, t.current)
-                    val lastWeek = maxOf(t.displayed, t.current)
-                    WeekLogic.addWeeks(firstWeek, -8) to WeekLogic.addWeeks(lastWeek, s.lookAheadWeeks + 4)
-                }
-                repository.observeRange(rangeStart, rangeEnd).map { occurrences ->
-                    WeekUiState(
-                        displayedWeekStart = t.displayed,
-                        displayedMonthStart = t.displayedMonth,
-                        currentWeekStart = t.current,
-                        now = t.now,
-                        occurrences = occurrences,
-                        settings = s,
-                        syncStatus = t.sync,
-                        online = t.online,
-                        loading = false,
-                    )
-                }
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = WeekUiState(
-                    displayedWeekStart = _displayedWeek.value,
-                    displayedMonthStart = _displayedMonth.value,
-                    currentWeekStart = _currentWeek.value,
-                    now = _now.value,
-                    settings = settingsRepo.settingsFlow.value,
-                ),
+            repository.syncStatus,
+            repository.online,
+            settingsRepo.settingsFlow,
+        ) { (sc, occurrences), now, sync, online, settings ->
+            WeekUiState(
+                displayedWeekStart = sc.displayed,
+                displayedMonthStart = sc.month,
+                currentWeekStart = sc.current,
+                now = now,
+                occurrences = occurrences,
+                settings = settings,
+                syncStatus = sync,
+                online = online,
+                loading = false,
             )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = WeekUiState(
+                displayedWeekStart = _displayedWeek.value,
+                displayedMonthStart = _displayedMonth.value,
+                currentWeekStart = _currentWeek.value,
+                now = _now.value,
+                settings = settingsRepo.settingsFlow.value,
+            ),
+        )
 
     init {
         viewModelScope.launch {
@@ -127,13 +143,16 @@ class WeekViewModel(
             }
         }
         viewModelScope.launch {
-            settingsRepo.settingsFlow.collectLatest { s ->
-                _weather.value = if (s.showWeather) {
-                    weatherFetcher.fetch(s.weatherLatitude, s.weatherLongitude)
-                } else {
-                    null
+            settingsRepo.settingsFlow
+                .map { WeatherKey(it.showWeather, it.weatherLatitude, it.weatherLongitude, it.lastSyncAt) }
+                .distinctUntilChanged()
+                .collectLatest { key ->
+                    _weather.value = if (key.enabled) {
+                        weatherFetcher.fetch(key.latitude, key.longitude)
+                    } else {
+                        null
+                    }
                 }
-            }
         }
         viewModelScope.launch {
             var lastMondayFirst = settingsRepo.settingsFlow.value.weekStartMonday
@@ -266,14 +285,11 @@ class WeekViewModel(
         }
     }
 
-    private data class Inputs(
-        val displayed: Long,
-        val displayedMonth: Long,
-        val current: Long,
-        val now: Long,
-        val settings: Settings,
-        val sync: SyncStatus,
-        val online: Boolean,
+    private data class WeatherKey(
+        val enabled: Boolean,
+        val latitude: Double,
+        val longitude: Double,
+        val lastSyncAt: Long,
     )
 
     class Factory(

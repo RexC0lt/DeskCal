@@ -125,4 +125,19 @@ object IcsParser {
             exceptions = exceptions,
         )
     }
+
+    /**
+     * RRULE/EXDATE property lines of an existing resource (unfolded), so rewriting
+     * an event from the editor keeps its recurrence instead of flattening the series.
+     */
+    fun recurrenceLines(ics: String): List<String> =
+        ics.replace("\r\n", "\n").replace('\r', '\n')
+            .replace(Regex("\n[ \t]"), "")
+            .split('\n')
+            .map { it.trim() }
+            .filter { line ->
+                val upper = line.uppercase()
+                upper.startsWith("RRULE:") || upper.startsWith("RRULE;") ||
+                    upper.startsWith("EXDATE:") || upper.startsWith("EXDATE;")
+            }
 }

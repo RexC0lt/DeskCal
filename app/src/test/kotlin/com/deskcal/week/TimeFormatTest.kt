@@ -52,4 +52,11 @@ class TimeFormatTest {
         val end = at(2026, 12, 27)
         assertEquals(TimeFormat.allDayRange(start, end, utc), TimeFormat.timeRange(start, end, true, true, utc))
     }
+
+    @Test
+    fun formatHourMinutePadsAndWrapsPastMidnight() {
+        assertEquals("09:05", TimeFormat.formatHourMinute(9 * 60 + 5))
+        assertEquals("00:00", TimeFormat.formatHourMinute(24 * 60))
+        assertEquals("00:30", TimeFormat.formatHourMinute(23 * 60 + 90))
+    }
 }

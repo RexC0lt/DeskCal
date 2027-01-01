@@ -14,6 +14,7 @@ import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Calendar
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
@@ -32,33 +33,7 @@ class CalDavClient private constructor(
     trustSelfSigned: Boolean,
 ) {
 
-    private val client: OkHttpClient
-
-    init {
-        val builder = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
-            // DAV discovery relies on redirects (e.g. /.well-known/caldav -> /user/).
-            // OkHttp converts a redirected PROPFIND/REPORT into a GET, which makes the
-            // server answer with HTML instead of XML. Redirects are therefore followed
-            // manually, preserving the original request method.
-            .followRedirects(false)
-            .followSslRedirects(false)
-        if (trustSelfSigned) {
-            val trustManager = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
-                override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
-                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-            }
-            val sslContext = SSLContext.getInstance("TLS")
-            sslContext.init(null, arrayOf(trustManager), SecureRandom())
-            builder.sslSocketFactory(sslContext.socketFactory, trustManager)
-            builder.hostnameVerifier { _, _ -> true }
-        }
-        client = builder.build()
-    }
+    private val client: OkHttpClient = sharedClient(trustSelfSigned)
 
     fun resolve(path: String): HttpUrl? = baseUrl.resolve(path)
 
@@ -282,9 +257,12 @@ class CalDavClient private constructor(
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/xml, text/xml, */*")
-        // Never hand the stored Basic credentials to a different host (cross-origin
-        // redirects or absolute calendar hrefs would otherwise leak them).
-        if (url.host == baseUrl.host) {
+        // Never hand the stored Basic credentials to a different host or over a
+        // downgrade from https to http (cross-origin redirects / absolute hrefs would
+        // otherwise leak them in cleartext).
+        val sameHost = url.host == baseUrl.host
+        val downgrade = baseUrl.scheme == "https" && url.scheme == "http"
+        if (sameHost && !downgrade) {
             builder.header("Authorization", Credentials.basic(username, password))
         }
         return builder
@@ -294,6 +272,36 @@ class CalDavClient private constructor(
         private val XML_MEDIA_TYPE = "application/xml; charset=utf-8".toMediaType()
         private val CALENDAR_MEDIA_TYPE = "text/calendar; charset=utf-8".toMediaType()
         private const val MAX_REDIRECTS = 5
+
+        private val sharedClients = ConcurrentHashMap<Boolean, OkHttpClient>()
+
+        /** One OkHttpClient per TLS mode: shares its connection pool and dispatcher. */
+        private fun sharedClient(trustSelfSigned: Boolean): OkHttpClient =
+            sharedClients.getOrPut(trustSelfSigned) {
+                val builder = OkHttpClient.Builder()
+                    .connectTimeout(10, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .writeTimeout(30, TimeUnit.SECONDS)
+                    .callTimeout(60, TimeUnit.SECONDS)
+                    // DAV discovery relies on redirects (e.g. /.well-known/caldav -> /user/).
+                    // OkHttp converts a redirected PROPFIND/REPORT into a GET, which makes the
+                    // server answer with HTML instead of XML. Redirects are therefore followed
+                    // manually, preserving the original request method.
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                if (trustSelfSigned) {
+                    val trustManager = object : X509TrustManager {
+                        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+                        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+                        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+                    }
+                    val sslContext = SSLContext.getInstance("TLS")
+                    sslContext.init(null, arrayOf(trustManager), SecureRandom())
+                    builder.sslSocketFactory(sslContext.socketFactory, trustManager)
+                    builder.hostnameVerifier { _, _ -> true }
+                }
+                builder.build()
+            }
 
         fun create(
             serverUrl: String,

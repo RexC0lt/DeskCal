@@ -172,7 +172,9 @@ fun SetupWizard(container: AppContainer, onFinished: () -> Unit) {
                                 setupCompleted = true,
                             )
                         }
-                        scope.launch { container.repository.syncNow() }
+                        // Run on the app scope: this composable leaves composition as soon
+                        // as setupCompleted flips, which would cancel a rememberCoroutineScope job.
+                        container.appScope.launch { container.repository.syncNow() }
                         onFinished()
                     },
                     enabled = selected.isNotEmpty(),

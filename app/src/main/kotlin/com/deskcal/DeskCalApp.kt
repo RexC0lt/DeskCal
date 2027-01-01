@@ -67,7 +67,7 @@ class DeskCalApp : Application() {
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             SYNC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.REPLACE,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
     }

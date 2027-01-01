@@ -128,6 +128,12 @@ object TimeFormat {
         return if (h in 0..23 && m in 0..59) h * 60 + m else null
     }
 
+    /** Formats a minute-of-day as HH:mm (wraps past midnight). */
+    fun formatHourMinute(minutesOfDay: Int): String {
+        val m = ((minutesOfDay % (24 * 60)) + 24 * 60) % (24 * 60)
+        return String.format(Locale.US, "%02d:%02d", m / 60, m % 60)
+    }
+
     fun statusDate(millis: Long, tz: TimeZone = TimeZone.getDefault()): String =
         SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.getDefault()).apply { timeZone = tz }
             .format(Date(millis))

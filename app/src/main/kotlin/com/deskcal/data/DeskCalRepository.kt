@@ -28,12 +28,17 @@ class DeskCalRepository(
     private val db: AppDatabase,
     private val clientFactory: (Settings) -> CalDavClient,
     private val clock: Clock,
+    private val onSyncCompleted: () -> Unit = {},
 ) {
 
     private val syncMutex = Mutex()
 
     @Volatile
     private var lastSyncedRange: LongRange? = null
+
+    /** Anchor of the last explicit sync (displayed week / month); reused by the timer. */
+    @Volatile
+    private var lastAnchorWeek: Long? = null
 
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
@@ -124,9 +129,17 @@ class DeskCalRepository(
         }
         _syncStatus.value = SyncStatus.Syncing
         val now = clock.now()
-        val anchor = anchorWeek ?: WeekLogic.weekStart(now, mondayFirst = s.weekStartMonday)
+        // The periodic timer has no view context: keep syncing around the range the
+        // user last looked at instead of snapping back to the current week (which
+        // would prune the past weeks of a month/week view from the cache).
+        val anchor = anchorWeek ?: lastAnchorWeek
+            ?: WeekLogic.weekStart(now, mondayFirst = s.weekStartMonday)
+        if (anchorWeek != null) lastAnchorWeek = anchorWeek
         val rangeStart = WeekLogic.addDays(WeekLogic.weekStart(anchor, mondayFirst = s.weekStartMonday), -1)
-        val rangeEnd = maxOf(now, anchor) + s.lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
+        // A month grid needs ~7 weeks from its anchor (previous week through the
+        // padding week after the month), independent of the week-view look-ahead.
+        val lookAheadWeeks = if (s.viewMode == "month") maxOf(s.lookAheadWeeks, 7) else s.lookAheadWeeks
+        val rangeEnd = maxOf(now, anchor) + lookAheadWeeks * 7L * WeekLogic.DAY_MILLIS
         val client = clientFactory(s)
         // Re-discover so stored calendar paths can be matched against what the
         // server currently serves. "Test connection" only proves that discovery
@@ -172,7 +185,9 @@ class DeskCalRepository(
                 // Replace everything inside the synced range for this calendar:
                 // events deleted or moved on the server must not linger in the
                 // local cache (insertAll alone only overwrites existing keys).
-                db.occurrenceDao().deleteOutsideRange(path, rangeStart, rangeEnd)
+                // Rows beyond rangeEnd are stale future occurrences; past rows are
+                // kept so a past week/month stays visible until it is re-synced.
+                db.occurrenceDao().deleteFutureRange(path, rangeEnd)
                 db.occurrenceDao().deleteInRange(path, rangeStart, rangeEnd)
                 db.occurrenceDao().insertAll(rows)
             } catch (e: CancellationException) {
@@ -214,6 +229,12 @@ class DeskCalRepository(
             _syncStatus.value = SyncStatus.Error(message, at)
             settings.update { copy(lastSyncError = message) }
         }
+        // The cached occurrences changed: reschedule the next reminder against the
+        // fresh data (otherwise a reminder would stay stale until the next app start).
+        try {
+            onSyncCompleted()
+        } catch (_: Throwable) {
+        }
     }
 
     private suspend fun calendarUrlFor(path: String?): HttpUrl {
@@ -251,7 +272,19 @@ class DeskCalRepository(
         client: CalDavClient,
         calendarUrl: HttpUrl,
         uid: String,
+        skipDirect: Boolean = false,
     ): HttpUrl? {
+        // Fast path: a resource named after the UID (what this app and most clients
+        // create). One GET instead of downloading the whole calendar via REPORT.
+        val direct = client.eventUrl(calendarUrl, uid)
+        if (!skipDirect) {
+            val body = try {
+                client.getEvent(direct)
+            } catch (_: Throwable) {
+                null
+            }
+            if (body != null && hasUid(body, uid)) return direct
+        }
         try {
             client.listEventHrefs(calendarUrl)[uid]?.let { return it }
         } catch (_: Throwable) {
@@ -267,12 +300,15 @@ class DeskCalRepository(
             } catch (_: Throwable) {
                 null
             } ?: continue
-            val match = runCatching {
-                IcsParser.parseCalendar(body).firstOrNull { it.uid == uid }
-            }.getOrNull()
-            if (match != null) return href
+            if (hasUid(body, uid)) return href
         }
         return null
+    }
+
+    private fun hasUid(ics: String, uid: String): Boolean = try {
+        IcsParser.parseCalendar(ics).any { it.uid == uid }
+    } catch (_: Exception) {
+        false
     }
 
     /**
@@ -316,9 +352,20 @@ class DeskCalRepository(
             uid, title, description, location, startMillis, endMillis, allDay, clock.now(),
         )
         val calendarUrl = calendarUrlFor(calendarPath)
-        // If a stale resource with this UID somehow exists, overwrite it instead of 409ing.
-        val existing = findEventUrl(client, calendarUrl, uid)
-        client.putEvent(existing ?: client.eventUrl(calendarUrl, uid), ics, create = existing == null)
+        val target = client.eventUrl(calendarUrl, uid)
+        // Fresh random UID: PUT straight to <calendar>/<uid>.ics (If-None-Match: *).
+        // Only a 409 (the UID already exists under another resource name) needs the
+        // expensive calendar-wide href lookup.
+        val writtenUrl = try {
+            client.putEvent(target, ics, create = true)
+            target
+        } catch (e: CalDavException.HttpError) {
+            if (e.code != 409) throw e
+            val existing = findEventUrl(client, calendarUrl, uid, skipDirect = true) ?: throw e
+            client.putEvent(existing, ics, create = false)
+            existing
+        }
+        verifyPersisted(client, writtenUrl, uid, title.ifBlank { "(No title)" })
         syncNow(force = true)
     }
 
@@ -356,15 +403,7 @@ class DeskCalRepository(
                 null
             }
             if (master != null) {
-                extraLines = existing.replace("\r\n", "\n").replace('\r', '\n')
-                    .replace(Regex("\n[ \t]"), "")
-                    .split('\n')
-                    .map { it.trim() }
-                    .filter { line ->
-                        val upper = line.uppercase()
-                        upper.startsWith("RRULE:") || upper.startsWith("RRULE;") ||
-                            upper.startsWith("EXDATE:") || upper.startsWith("EXDATE;")
-                    }
+                extraLines = IcsParser.recurrenceLines(existing)
                 effectiveStart = master.startMillis
                 effectiveEnd = master.endMillis
                 effectiveAllDay = master.allDay
@@ -405,7 +444,14 @@ class DeskCalRepository(
     suspend fun deleteEvent(uid: String, calendarPath: String): Result<Unit> = runCatching {
         val client = clientFactory(settings.settingsFlow.value)
         val calUrl = calendarUrlFor(calendarPath)
-        client.deleteEvent(findEventUrl(client, calUrl, uid) ?: client.eventUrl(calUrl, uid))
+        val direct = client.eventUrl(calUrl, uid)
+        try {
+            client.deleteEvent(direct)
+        } catch (e: CalDavException.NotFound) {
+            // The resource is named differently on the server: resolve its real href.
+            val real = findEventUrl(client, calUrl, uid, skipDirect = true) ?: throw e
+            client.deleteEvent(real)
+        }
         syncNow(force = true)
     }
 }

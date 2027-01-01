@@ -21,9 +21,9 @@ interface OccurrenceDao {
 
     @Query(
         "DELETE FROM occurrences WHERE calendarPath = :path " +
-            "AND (startMillis >= :rangeEnd OR endMillis <= :rangeStart)"
+            "AND startMillis >= :rangeEnd"
     )
-    suspend fun deleteOutsideRange(path: String, rangeStart: Long, rangeEnd: Long)
+    suspend fun deleteFutureRange(path: String, rangeEnd: Long)
 
     @Query(
         "DELETE FROM occurrences WHERE calendarPath = :path " +

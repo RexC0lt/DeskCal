@@ -59,6 +59,16 @@ class IcsDateTimeTest {
     }
 
     @Test
+    fun rejectsImpossibleCalendarDatesInsteadOfRollingOver() {
+        assertNull(IcsDateTime.parse("20260230", null, tz))
+        assertNull(IcsDateTime.parse("20260230T090000", null, tz))
+        assertNull(IcsDateTime.parse("20250431T120000Z", null, tz))
+        // 29 Feb exists in 2024 (leap) but not in 2025.
+        assertTrue(IcsDateTime.parse("20240229", null, tz) != null)
+        assertNull(IcsDateTime.parse("20250229", null, tz))
+    }
+
+    @Test
     fun parsesIsoDurations() {
         assertEquals(3_600_000L, IcsDateTime.parseDurationMillis("PT1H"))
         assertEquals(5_400_000L, IcsDateTime.parseDurationMillis("PT1H30M"))
